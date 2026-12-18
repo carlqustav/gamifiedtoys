@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Demo ürün sayfası · 3D Kurulum Rehberi</title>
+    <link rel="icon" href="data:," />
+    <style>
+      :root {
+        --primary: #f5be49;
+        --ink: #2d2620;
+        --muted: #786c62;
+        font-family: 'Quicksand', ui-rounded, system-ui, -apple-system, 'Segoe UI', sans-serif;
+        color: var(--ink);
+      }
+      body {
+        margin: 0;
+        background: #fff;
+      }
+      .demo-note {
+        margin: 0;
+        padding: 8px 16px;
+        background: #2d2620;
+        color: #fff;
+        font-size: 13px;
+        text-align: center;
+      }
+      main {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 24px;
+        max-width: 1080px;
+        margin: 0 auto;
+        padding: 24px 16px 64px;
+      }
+      @media (min-width: 820px) {
+        main {
+          grid-template-columns: 1.1fr 1fr;
+          padding-top: 40px;
+        }
+      }
+      .gallery {
+        position: relative;
+        aspect-ratio: 4 / 5;
+        border-radius: 20px;
+        background: radial-gradient(120% 100% at 50% 10%, #fbf8f3, #efe7dc);
+        overflow: hidden;
+      }
+      .gallery .blk {
+        position: absolute;
+        border-radius: 10px;
+        background: var(--block, #c8785f);
+        box-shadow: inset 0 -8px 0 rgba(0, 0, 0, 0.08), 0 14px 30px rgba(60, 40, 20, 0.15);
+        background-image: radial-gradient(circle, rgba(0, 0, 0, 0.28) 0 9px, transparent 10px);
+        background-size: 44px 44px;
+        background-position: 12px 12px;
+        transition: background-color 0.3s ease;
+      }
+      .gallery .peg {
+        position: absolute;
+        width: 18px;
+        height: 70px;
+        border-radius: 9px;
+        background: var(--accent, #cdd3bd);
+        transition: background-color 0.3s ease;
+      }
+      h1 {
+        margin: 0 0 6px;
+        font-size: 30px;
+      }
+      .brand {
+        margin: 0;
+        color: var(--muted);
+        font-weight: 700;
+        letter-spacing: 0.06em;
+      }
+      .price {
+        margin: 12px 0 20px;
+        font-size: 24px;
+        font-weight: 700;
+      }
+      .swatches {
+        display: flex;
+        gap: 10px;
+        margin: 8px 0 24px;
+      }
+      .swatches label {
+        display: grid;
+        place-items: center;
+        width: 40px;
+        height: 40px;
+        border: 2px solid transparent;
+        border-radius: 50%;
+        cursor: pointer;
+      }
+      .swatches input {
+        position: absolute;
+        opacity: 0;
+      }
+      .swatches span {
+        width: 30px;
+        height: 30px;
+        border-radius: 50%;
+        background: linear-gradient(135deg, var(--a) 0 55%, var(--b) 55%);
+      }
+      .swatches input:checked + span {
+        outline: 2px solid var(--ink);
+        outline-offset: 3px;
+      }
+      .swatches input:focus-visible + span {
+        outline: 3px solid #ff7a2f;
+        outline-offset: 3px;
+      }
+      .buttons {
+        display: grid;
+        gap: 10px;
+      }
+      .btn {
+        height: 52px;
+        border: 0;
+        border-radius: 12px;
+        font: inherit;
+        font-weight: 700;
+        font-size: 16px;
+        cursor: pointer;
+      }
+      .btn-cart {
+        background: var(--primary);
+        color: #3a2a05;
+      }
+      .btn-guide {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 10px;
+        border: 2px solid var(--ink);
+        background: #fff;
+        color: var(--ink);
+      }
+      .btn-guide svg {
+        flex: none;
+      }
+      ul.facts {
+        padding-left: 18px;
+        color: var(--muted);
+        line-height: 1.7;
+      }
+    </style>
+  </head>
+  <body>
+    <p class="demo-note">Demo ürün sayfası: mağaza entegrasyonunu denemek içindir.</p>
+    <main>
+      <div class="gallery" aria-hidden="true">
+        <div class="blk" style="left: 10%; top: 58%; width: 80%; height: 16%"></div>
+        <div class="blk" style="left: 18%; top: 38%; width: 34%; height: 20%"></div>
+        <div class="blk" style="left: 56%; top: 30%; width: 26%; height: 28%; border-radius: 10px 10px 10px 60px"></div>
+        <div class="peg" style="left: 62%; top: 16%"></div>
+        <div class="peg" style="left: 72%; top: 18%"></div>
+      </div>
+      <div>
+        <p class="brand">MODU</p>
+        <h1>Dreamer Set</h1>
+        <p class="price">—</p>
+        <div><strong>Renk</strong></div>
+        <div class="swatches" role="radiogroup" id="colorways"></div>
+        <div class="buttons">
+          <button class="btn btn-cart" type="button">Sepete Ekle</button>
+          <button class="btn btn-guide" type="button" id="open-guide" data-toy-guide="./modu-dreamer.html" data-toy-guide-colorway="bo-dg">
+            <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
+              <path d="M12 2.5l8.5 4.8v9.4L12 21.5l-8.5-4.8V7.3z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" />
+              <path d="M3.8 7.4L12 12l8.2-4.6M12 12v9.3" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" />
+            </svg>
+            3D Kurulum Rehberi
+          </button>
+        </div>
+        <ul class="facts">
+          <li>34 parça: 7 blok, 18 pim, 4 döner teker, 4 köpük teker</li>
+          <li>25'ten fazla yapı · 0–6 yaş · en fazla 50 kg</li>
+        </ul>
+      </div>
+    </main>
+    <script type="module" src="/src/demo/demo.ts"></script>
+  </body>
+</html>

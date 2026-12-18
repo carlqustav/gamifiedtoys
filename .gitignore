@@ -1,0 +1,17 @@
+node_modules/
+dist/
+coverage/
+*.log
+*.local
+.env*
+.DS_Store
+Thumbs.db
+
+# Booklet page renders (MODU's copyrighted material; regenerate with npm run booklet)
+reference/
+
+# Screenshot output of npm run snapshots when run without an output folder
+snapshots/
+
+# TypeScript build info
+*.tsbuildinfo

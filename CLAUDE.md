@@ -1,0 +1,59 @@
+# CLAUDE.md
+
+3D building guides (and later minigames) for toys sold on hupalupa.store. See README.md for the overview.
+
+## Ground rules from the owner
+
+- **Not a standalone site.** This is a feature of hupalupa.store, which runs on T-Soft's v5 theme: vanilla JS, no jQuery. The store is **not** migrating to React: a move is only a possibility "in some future", with no plan or date. Don't describe one as planned or build for one.
+- **One self-contained HTML file per product.** It holds the instructions now and the minigames later. The store opens it in a fullscreen iframe through `src/launcher/launcher.ts`. Nothing may load from outside the file: fonts, data and scripts are all inlined by `vite-plugin-singlefile` in `scripts/build.mjs`.
+- **Slide order in the builder:**
+  - 0 = **Result**: the finished build on a turntable, with the Mini game button, which is a placeholder for now.
+  - 1 = **Parts**.
+  - 2…N+1 = steps 1…N.
+  - Helpers live in `src/ui/slides.ts`.
+  - URL `step`: absent means Result, `0` means Parts, `n` means step n.
+- **Minigames** will run inside the same three.js world: the live `Viewer` plus the assembled build. The contract is `src/engine/minigame.ts`. None exist yet, so don't invent one unasked.
+- **The other 17 booklet builds** stay "3D soon" until the owner approves the look of the 10 authored ones.
+
+## Commands
+
+- `npm run dev`: demo product page at `/`, guide at `/modu-dreamer.html`.
+- `npm run build`: runs `tsc`, then the single-file product pages, the demo page and the launcher.
+- `npm test`: Vitest. **Run it from PowerShell.** Started from Git Bash on this machine, every suite fails with `Cannot read properties of undefined (reading 'config')`.
+- `npm run snapshots -- <outDir>`: needs a build first. Drives the installed Chrome (`channel: 'chrome'`, no browser download) and writes:
+  - every slide of every build, with a contact sheet per build;
+  - mid-animation frames;
+  - a phone-sized pass;
+  - the store page opening and closing the guide.
+
+  Console errors fail the run. Look at the images after any visual change.
+- `npm run booklet -- <pdf>`: renders MODU's booklet to `reference/booklet/`. The `reference/` folder is gitignored, because the booklet is MODU's material. Diagrams for build N are on PDF page (N+1)/2.
+
+## Engine conventions (`src/engine`, no React imports)
+
+- **Units and axes:** units are cm and +y is up. The build stands around x = 0, and the parts mat lies in front of it, towards +z.
+- **Block positions** are bounding-box centres.
+- **Holes:** `HoleDef.axis` is the drilling direction into the part. Pegs are seated by their collar, within 0.6 cm of the opening and 5° of the axis (`assembly/connections.ts`).
+- **Pegs:** local +y, collar at the origin. `span: [inner, outer]` gives the end inside the hole (negative) and the free end.
+  - MODU has long pegs [-7.5, 7.5], short pegs [-3.5, 3.5], and 4 connector pegs [-7.5, 3.5] used as wheel axles and in the Crawling Arch.
+  - The set holds 8 long, 4 connector and 6 short pegs.
+- **Animation:** `poseAt(p)` depends on p only, so lowering p plays the same motion backwards. `BuildPlayer` runs removals first, then additions, and lands exactly on 0 and 1.
+- **Render loop:** `Viewer` renders on demand. Anything that calls `invalidate()` while a frame is running only asks for one more frame. Before this guard, OrbitControls' change event doubled the rAF loops every turntable frame and froze the page.
+- **Studio look:**
+  - The floor and the tray mat are unlit (`MeshBasicMaterial`, not tone-mapped), with `shadowCatcher()` layers on top. A lit near-white floor loses its shadows to tone mapping.
+  - `LIGHTING` and the Burnt Orange swatch were calibrated by sampling rendered pixels against the store photos. Re-check colours after changing either.
+
+## Authoring builds (`src/toys/modu/builds`)
+
+- Use the `Author` helpers (`src/engine/author.ts`). Faces and their uv are world-aligned: top/bottom take (x, z), left/right take (z, y), front/back take (x, y). `hole()` throws and lists the available holes when a point misses.
+- Write steps bottom-up, one action per step, in both TR and EN.
+- `tests/builds.test.ts` must pass. It checks:
+  - set inventory;
+  - every peg, caster and wheel is seated;
+  - no part is inside another;
+  - pegs don't collide;
+  - the blocks are connected;
+  - the build stands on the floor;
+  - every part arrives onto something already placed.
+- A build made of separate pieces (Chair + Table) is declared in `SEPARATE_PIECES`.
+- Compare the snapshots with the booklet's exploded diagram, especially peg types: long and short pegs have a centred collar, connector pegs an off-centre one.

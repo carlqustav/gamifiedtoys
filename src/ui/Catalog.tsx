@@ -1,0 +1,89 @@
+import { useMemo, useState } from 'react'
+import { isAuthored, type Build, type BuildMeta, type Category, type Lang, type Product } from '../engine/kit'
+import { ageLabel, CATEGORY_NAMES, timeLabel, tr } from './i18n'
+
+interface Props {
+  lang: Lang
+  product: Product
+  thumbs: Readonly<Record<string, string>>
+  onOpen: (id: string) => void
+}
+
+const CATEGORIES: readonly Category[] = ['ride', 'balance', 'furniture', 'climb', 'pretend']
+
+export function Catalog({ lang, product, thumbs, onOpen }: Props) {
+  const [filter, setFilter] = useState<Category | null>(null)
+
+  const builds = useMemo(() => {
+    const list = product.builds.filter((b) => !filter || b.categories.includes(filter))
+    // Animated builds first, then the rest in booklet order.
+    return [...list].sort((a, b) => Number(isAuthored(b)) - Number(isAuthored(a)) || a.page - b.page)
+  }, [product, filter])
+
+  return (
+    <div className="gt-catalog">
+      <div className="gt-catalog-intro">
+        <h1>{tr(lang, 'guideTitle')}</h1>
+        <p>{tr(lang, 'possibilities', { n: product.builds.length })}</p>
+      </div>
+      <div className="gt-filters" role="group" aria-label={tr(lang, 'builds')}>
+        <button type="button" className={`gt-filter${filter === null ? ' is-on' : ''}`} aria-pressed={filter === null} onClick={() => setFilter(null)}>
+          {tr(lang, 'filterAll')}
+        </button>
+        {CATEGORIES.map((c) => (
+          <button
+            key={c}
+            type="button"
+            className={`gt-filter${filter === c ? ' is-on' : ''}`}
+            aria-pressed={filter === c}
+            onClick={() => setFilter(filter === c ? null : c)}
+          >
+            {CATEGORY_NAMES[c][lang]}
+          </button>
+        ))}
+      </div>
+      <ul className="gt-grid">
+        {builds.map((b) => (
+          <li key={b.id}>
+            <BuildCard lang={lang} build={b} thumb={thumbs[b.id]} onOpen={onOpen} />
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
+function BuildCard({ lang, build, thumb, onOpen }: { lang: Lang; build: Build | BuildMeta; thumb?: string; onOpen: (id: string) => void }) {
+  const ready = isAuthored(build)
+  return (
+    <button
+      type="button"
+      className={`gt-build-card${ready ? '' : ' is-soon'}`}
+      onClick={() => ready && onOpen(build.id)}
+      aria-disabled={!ready}
+      data-build={build.id}
+    >
+      <span className="gt-thumb">
+        {thumb ? <img src={thumb} alt="" /> : <span className="gt-thumb-empty" aria-hidden="true" />}
+        <span className={`gt-badge${ready ? ' is-3d' : ''}`}>{ready ? tr(lang, 'in3d') : tr(lang, 'soon')}</span>
+      </span>
+      <span className="gt-build-name">{build.name[lang]}</span>
+      <span className="gt-build-meta">
+        <span>{ageLabel(lang, build.ages)}</span>
+        <span aria-hidden="true">·</span>
+        <span>{timeLabel(lang, build.minutes)}</span>
+        {ready ? (
+          <>
+            <span aria-hidden="true">·</span>
+            <span>{tr(lang, 'steps', { n: (build as Build).steps.length })}</span>
+          </>
+        ) : (
+          <>
+            <span aria-hidden="true">·</span>
+            <span>{tr(lang, 'page', { n: build.page })}</span>
+          </>
+        )}
+      </span>
+    </button>
+  )
+}

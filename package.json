@@ -1,0 +1,36 @@
+{
+  "name": "gamifiedtoys",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Interactive 3D building guides (and later minigames) for toys sold on hupalupa.store. One self-contained HTML file per product.",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc && node scripts/build.mjs",
+    "preview": "vite preview --outDir dist",
+    "test": "vitest run",
+    "booklet": "node scripts/render-booklet.mjs",
+    "snapshots": "tsx scripts/snapshots.ts"
+  },
+  "dependencies": {
+    "@fontsource-variable/quicksand": "^5.3.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "@napi-rs/canvas": "^1.2.1",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@types/three": "^0.187.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "pdfjs-dist": "^6.5.438",
+    "playwright-core": "^1.66.1",
+    "tsx": "^4.23.16",
+    "typescript": "~7.1.2",
+    "vite": "^8.4.4",
+    "vite-plugin-singlefile": "^2.3.4",
+    "vitest": "^5.1.2"
+  }
+}

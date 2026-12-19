@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { BalanceGame, BOARD_HALF, BOARD_TOP, MAX_TILT, PIECE_H, ROW_BONUS, SPILL, type BalanceEvent, type PieceKind } from '../src/games/balance/game'
+import { BalanceGame, BOARD_HALF, BOARD_TOP, MAX_TILT, PIECE_H, PIECE_W, ROW_BONUS, SPILL, type BalanceEvent, type PieceKind } from '../src/games/balance/game'
 
 /** A running round with no countdown and no blocks falling on their own. */
 function running(arenaHalf = 150): BalanceGame {
@@ -139,13 +139,80 @@ describe('Balance Tower', () => {
     expect(g.stack).toHaveLength(0)
   })
 
-  it('drops a block that would hang off by more than half', () => {
+  it('catches a block wherever it touches, hanging off or not', () => {
     const g = running()
-    // Its middle is past the board's end: it tips off instead of landing.
+    // Its middle is past the board's end, but it touches the board: caught.
     g.falling = { id: 2, kind: 'square', x: BOARD_HALF + 4, y: 60, vy: 80 }
-    const events = settle(g, 2)
-    expect(events.some((e) => e.type === 'land')).toBe(false)
-    expect(events).toContainEqual({ type: 'miss', id: 2 })
+    expect(settle(g, 2)).toContainEqual(expect.objectContaining({ type: 'land', id: 2 }))
+    // One that only grazes the edge falls past.
+    const h = running()
+    h.falling = { id: 3, kind: 'square', x: BOARD_HALF + PIECE_W.square / 2 - 0.5, y: 60, vy: 80 }
+    expect(settle(h, 2)).toContainEqual({ type: 'miss', id: 3 })
+  })
+
+  it('catches a block on the first block it touches, even over a gap', () => {
+    const g = running()
+    drop(g, 'square', -15)
+    // Half over the square, half over the empty board: it sits on the square.
+    const events = drop(g, 'square', 0)
+    expect(events).toContainEqual(expect.objectContaining({ type: 'land', points: 20 }))
+    expect(g.stack.at(-1)!.level).toBe(1)
+  })
+
+  it('finds a block to fill a gap in the lowest unfinished row', () => {
+    const g = running()
+    // An empty board: a round, flush with one end, leaving room for a square.
+    const first = g.gapToFill()!
+    expect(first.kind).toBe('round')
+    expect(Math.abs(first.x)).toBeCloseTo(BOARD_HALF - PIECE_W.round / 2, 6)
+    drop(g, 'round', first.x)
+    const second = g.gapToFill()!
+    expect(PIECE_W[second.kind]).toBe(20)
+    expect(second.x).toBeCloseTo(-Math.sign(first.x) * (BOARD_HALF - 10), 6)
+    // And that block clears the row.
+    expect(drop(g, second.kind, second.x)).toContainEqual(expect.objectContaining({ type: 'row' }))
+  })
+
+  it('sends most blocks over a gap they fit', () => {
+    let fits = 0
+    for (let seed = 1; seed <= 40; seed++) {
+      let a = seed * 2654435761
+      const random = () => ((a = (a * 1103515245 + 12345) >>> 0) / 4294967296)
+      const g = new BalanceGame({ arenaHalf: 72, countdown: 0, random })
+      settle(g, 1)
+      const f = g.falling!
+      const [bx] = BalanceGame.toBoard(g.boardX, g.tilt, f.x, BOARD_TOP)
+      if (Math.abs(Math.abs(bx) - (BOARD_HALF - PIECE_W[f.kind] / 2)) < 0.5) fits++
+    }
+    expect(fits).toBeGreaterThan(20)
+  })
+
+  it('slides the board to where it is dragged, and stops there when let go', () => {
+    const g = running()
+    g.dragTo = 30
+    settle(g, 1)
+    expect(g.boardX).toBeCloseTo(30, 0)
+    g.dragTo = null
+    const at = g.boardX
+    settle(g, 1)
+    expect(Math.abs(g.boardX - at)).toBeLessThan(2)
+    // Dragged past the end of the room, it stops at the end.
+    g.dragTo = 500
+    settle(g, 2)
+    expect(g.boardX).toBeCloseTo(150 - BOARD_HALF, 6)
+  })
+
+  it('leans the stack back when the board is dragged towards its low side', () => {
+    const still = running()
+    const dragged = running()
+    for (const g of [still, dragged]) {
+      drop(g, 'square', -15)
+      settle(g, 2)
+    }
+    dragged.dragTo = dragged.boardX - 40
+    settle(still, 0.25)
+    settle(dragged, 0.25)
+    expect(dragged.tilt).toBeLessThan(still.tilt - 0.025)
   })
 
   it('keeps the board inside the room', () => {

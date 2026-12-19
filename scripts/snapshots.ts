@@ -9,7 +9,8 @@
 // going to the guide and back; and the drift game on the swirly-wheel builds
 // (desktop and phone: steering, drifting, the end screen, Play again, and the
 // guide restored after Esc); and Balance Tower on the Balance Board (desktop
-// and phone: sliding, catching blocks, the end screen, Play again, Esc).
+// and phone, and a 21:9 window: dragging, the room in view, catching blocks,
+// the end screen, Play again, Esc).
 // Console errors, broken navigation and failed game checks fail the run.
 import { createReadStream, existsSync, mkdirSync, statSync } from 'node:fs'
 import { createServer } from 'node:http'
@@ -383,29 +384,29 @@ for (const [id, lang, viewport] of [
   await ctx.close()
 }
 // ── 6. Balance Tower on the Balance Board ───────────────────────────────────
-// The pilot slides the board under each falling block, aiming its middle.
+// The pilot drags the board under each falling block, aiming its middle.
 const CATCHER = `(() => {
   const w = window;
   function tick() {
     const mg = w.__toyGuide && w.__toyGuide.game;
     if (!mg) return;
     const g = mg.game, f = g && g.falling;
-    const e = f ? f.x - g.boardX : 0;
-    mg.keys.left = e < -3;
-    mg.keys.right = e > 3;
+    g.dragTo = f ? f.x : null;
     requestAnimationFrame(tick);
   }
   tick();
 })()`
 for (const [lang, viewport] of [
   ['en', { width: 1280, height: 800 }],
+  ['en', { width: 1890, height: 810 }],
   ['tr', { width: 390, height: 844 }],
 ] as const) {
   const id = 'balance-board'
   const phone = viewport.width < 600
   const ctx = await browser.newContext({ viewport, deviceScaleFactor: phone ? 2 : 1, isMobile: phone, hasTouch: phone })
   const page = await ctx.newPage()
-  const label = `${id} ${phone ? 'phone' : 'desktop'}`
+  const shape = phone ? 'phone' : viewport.width / viewport.height > 2 ? 'ultrawide' : 'desktop'
+  const label = `${id} ${shape}`
   watch(page, `game ${label}`)
   const check = (ok: boolean, what: string) => ok || errors.push(`game ${label}: ${what}`)
   const state = () =>
@@ -429,7 +430,7 @@ for (const [lang, viewport] of [
   await page.addInitScript(SEEDED_RANDOM)
   await page.goto(`${base}/modu-dreamer.html?lang=${lang}&build=${id}`)
   await idle(page)
-  const name = (n: string) => `game-${id}-${phone ? 'phone' : 'desktop'}-${n}`
+  const name = (n: string) => `game-${id}-${shape}-${n}`
   await shot(page, name('1-result'))
   await page.click('.gt-btn-play')
   await page.waitForSelector('.dg-intro')
@@ -437,13 +438,30 @@ for (const [lang, viewport] of [
   await shot(page, name('2-intro'))
   await page.click('.dg-intro .dg-cta')
   await page.waitForTimeout(3300)
-  // Holding the on-screen left button slides the board left.
+  // No steering buttons: grabbing the view and dragging left slides the board left.
+  check((await page.locator('.dg-steer-btn').count()) === 0, 'the balance game shows steering buttons')
   const before = await state()
-  const left = page.locator('.dg-left')
-  await left.dispatchEvent('pointerdown', { pointerId: 1 })
-  await page.waitForTimeout(400)
-  await left.dispatchEvent('pointerup', { pointerId: 1 })
-  check((await state()).boardX < before.boardX - 20, 'the left button did not slide the board')
+  const box = (await page.locator('.gt-stage canvas').boundingBox())!
+  const [gx, gy] = [box.x + box.width / 2, box.y + box.height * 0.7]
+  await page.mouse.move(gx, gy)
+  await page.mouse.down()
+  for (let i = 1; i <= 8; i++) await page.mouse.move(gx - (box.width * 0.25 * i) / 8, gy)
+  await page.waitForTimeout(500)
+  await page.mouse.up()
+  check((await state()).boardX < before.boardX - 15, 'dragging the view did not slide the board')
+  // The same room on every screen: the whole of it stays in view.
+  const fits = await page.evaluate(() => {
+    const t = (window as any).__toyGuide
+    const cam = t.viewer.camera
+    const mat = t.viewer.scene.getObjectByName('balance-mat')
+    const v = mat.position.clone()
+    const half = mat.geometry.parameters.width / 2
+    return [-half, half].every((x: number) => {
+      const p = v.clone().set(x, 0, 0).project(cam)
+      return Math.abs(p.x) <= 1 && Math.abs(p.y) <= 1
+    }) && (() => { const p = v.clone().set(0, 190, 0).project(cam); return Math.abs(p.y) <= 1 })()
+  })
+  check(fits, 'the room or the falling blocks are out of view')
   await page.evaluate(CATCHER)
   await page.waitForFunction(() => (window as any).__toyGuide.game.game.caught >= 3, null, { timeout: 30000 }).catch(() => check(false, 'fewer than 3 blocks caught in 30 s'))
   await page.waitForFunction(() => !!(window as any).__toyGuide.game.game.falling, null, { timeout: 5000 }).catch(() => {})
@@ -468,7 +486,7 @@ for (const [lang, viewport] of [
   const home = [0, 0, 0, 0, 0, 0, 1]
   check(!after.playing && !after.world && after.fov === 32 && after.root.every((v, i) => Math.abs(v - home[i]) < 1e-9) && after.floor && after.hud === 0, `the guide was not restored: ${JSON.stringify(after)}`)
   await shot(page, name('5-back'))
-  await sheet(`sheet-game-${id}-${phone ? 'phone' : 'desktop'}`, ['1-result', '2-intro', '3-stack', '4-end', '5-back'].map(name), 3)
+  await sheet(`sheet-game-${id}-${shape}`, ['1-result', '2-intro', '3-stack', '4-end', '5-back'].map(name), 3)
   await ctx.close()
 }
 {

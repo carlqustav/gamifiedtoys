@@ -1,8 +1,9 @@
 // One round of "Balance Tower", without any rendering. Blocks fall one at a
-// time; the player slides the balance board left and right to catch them, and
-// they stack up on it. The board rocks on its round block: weight off-centre
-// tips it, and so does sliding it about (the stack leans back as the board
-// speeds up), which is also how the player steadies it. Tipped too far, the top
+// time, mostly ones that fit a gap in the stack, sent over it; the player
+// slides the balance board left and right to catch them, and each one sticks
+// where it first touches, overhanging or not. The board rocks on its round
+// block: weight off-centre tips it, and so does sliding it about (the stack
+// leans back as the board speeds up), which is also how the player steadies it. Tipped too far, the top
 // block slides off and takes its points with it. A row filled from end to end
 // clears, Tetris-style. The three.js layer (BalanceMinigame) feeds it time and
 // input and draws what it reports.
@@ -35,9 +36,15 @@ export const SPAWN_Y = 175
 const FALL_START = 32
 const FALL_END = 85
 const SPAWN_PAUSE = 0.45
+/** How often the next block is one that fits a gap in the stack. */
+const FIT_ODDS = 0.7
 /** The board slides at up to this speed (cm/s) and reaches it quickly. */
 const SLIDE_SPEED = 150
 const SLIDE_GRIP = 7
+/** Dragged, the board chases the finger: this fast at most, closing the gap at DRAG_GAIN per second. */
+const DRAG_SPEED = 260
+const DRAG_GAIN = 14
+const DRAG_GRIP = 16
 /** Tilt, rad: a block slides off past SPILL; the board's ends touch the floor at MAX_TILT. */
 export const SPILL = 0.3
 export const MAX_TILT = 0.4
@@ -117,6 +124,8 @@ export class BalanceGame {
   spills = 0
   falling: Falling | null = null
   readonly stack: Stacked[] = []
+  /** Where the player is dragging the board to (world x of its centre), or null when it is let go. */
+  dragTo: number | null = null
   private readonly random: () => number
   private nextId = 1
   private spawnIn = 0.6
@@ -168,30 +177,62 @@ export class BalanceGame {
     return [dx * c + dy * s, PIVOT_Y - dx * s + dy * c]
   }
 
-  /** Where a block of this kind would come to rest if it fell at board-frame x: its bottom, or null if it would miss. */
+  /**
+   * Where a block of this kind would be caught if it fell at board-frame x:
+   * its bottom, or null if it would miss. Catch-the-block: it sticks to the
+   * highest thing it touches, overhanging or not; it only has to overlap it
+   * by more than a centimetre.
+   */
   restingTop(kind: PieceKind, x: number): number | null {
     const w = PIECE_W[kind]
     const lo = x - w / 2
     const hi = x + w / 2
     const overlap = (a: number, b: number) => Math.min(hi, b) - Math.max(lo, a)
     let top: number | null = null
-    let supports: [number, number][] = []
     const consider = (a: number, b: number, t: number) => {
-      if (overlap(a, b) <= 1) return
-      if (top === null || t > top + 0.01) {
-        top = t
-        supports = [[a, b]]
-      } else if (Math.abs(t - top) <= 0.01) supports.push([a, b])
+      if (overlap(a, b) > 1 && (top === null || t > top)) top = t
     }
     consider(-BOARD_HALF, BOARD_HALF, BOARD_TOP)
     for (const p of this.stack) {
       const pw = PIECE_W[p.kind] / 2
       consider(p.x - pw, p.x + pw, BOARD_TOP + (p.level + 1) * PIECE_H)
     }
-    if (top === null) return null
-    // It stays only if its middle is over what holds it up.
-    const ok = supports.some(([a, b]) => x >= a - 0.5 && x <= b + 0.5)
-    return ok ? top : null
+    return top
+  }
+
+  /**
+   * A block that fits a gap: in the lowest row that is not full and can still
+   * be reached from above, the widest open stretch, and a block that fills it
+   * (or lies flush against one side of it, leaving a gap another block fits).
+   * Board-frame x of its centre; null when there is no such gap.
+   */
+  gapToFill(): { kind: PieceKind; x: number } | null {
+    const h = this.height
+    for (let level = 0; level <= h; level++) {
+      if (level > 0 && !this.stack.some((p) => p.level === level - 1)) break
+      const covered = this.stack
+        .filter((p) => p.level === level)
+        .map((p) => [Math.max(-BOARD_HALF, p.x - PIECE_W[p.kind] / 2), Math.min(BOARD_HALF, p.x + PIECE_W[p.kind] / 2)] as const)
+        .sort((a, b) => a[0] - b[0])
+      const gaps: [number, number][] = []
+      let at = -BOARD_HALF
+      for (const [a, b] of covered) {
+        if (a > at) gaps.push([at, a])
+        at = Math.max(at, b)
+      }
+      if (at < BOARD_HALF) gaps.push([at, BOARD_HALF])
+      gaps.sort((p, q) => q[1] - q[0] - (p[1] - p[0]))
+      for (const [a, b] of gaps) {
+        const g = b - a
+        if (g < 18) continue
+        const kind: PieceKind = g >= 28 ? 'round' : this.random() < 0.5 ? 'square' : 'angle'
+        const w = PIECE_W[kind]
+        // Flush against a neighbour (or the board's end) when it is narrower than the gap.
+        const x = w >= g ? (a + b) / 2 : this.random() < 0.5 ? a + w / 2 : b - w / 2
+        if (this.restingTop(kind, x) === BOARD_TOP + level * PIECE_H) return { kind, x }
+      }
+    }
+    return null
   }
 
   /** Advance by dt seconds; input -1 (slide left) .. 1 (slide right). */
@@ -224,12 +265,17 @@ export class BalanceGame {
 
   private step(dt: number, input: number, events: BalanceEvent[]): void {
     const running = this.phase === 'running'
-    // Slide.
-    const want = running ? Math.max(-1, Math.min(1, input)) * SLIDE_SPEED : 0
-    const v0 = this.boardV
-    this.boardV += (want - this.boardV) * (1 - Math.exp(-SLIDE_GRIP * dt))
-    this.boardX += this.boardV * dt
+    // Slide: towards where it is dragged, or as the keys say.
     const room = this.arenaHalf - BOARD_HALF
+    const drag = running && this.dragTo !== null
+    let want = 0
+    if (drag) {
+      const to = Math.max(-room, Math.min(room, this.dragTo!))
+      want = Math.max(-DRAG_SPEED, Math.min(DRAG_SPEED, (to - this.boardX) * DRAG_GAIN))
+    } else if (running) want = Math.max(-1, Math.min(1, input)) * SLIDE_SPEED
+    const v0 = this.boardV
+    this.boardV += (want - this.boardV) * (1 - Math.exp(-(drag ? DRAG_GRIP : SLIDE_GRIP) * dt))
+    this.boardX += this.boardV * dt
     if (Math.abs(this.boardX) > room) {
       this.boardX = Math.sign(this.boardX) * room
       this.boardV = 0
@@ -294,15 +340,24 @@ export class BalanceGame {
   }
 
   private spawn(events: BalanceEvent[]): void {
-    let r = this.random()
+    // Mostly a block that fits a gap, sent over that gap as the board is now;
+    // otherwise any block, anywhere.
+    const fit = this.random() < FIT_ODDS ? this.gapToFill() : null
     let kind: PieceKind = 'square'
-    for (const [k, p] of PIECE_ODDS) {
-      kind = k
-      if ((r -= p) < 0) break
+    let x: number
+    if (fit) {
+      kind = fit.kind
+      x = BalanceGame.toWorld(this.boardX, this.tilt, fit.x, BOARD_TOP)[0]
+    } else {
+      let r = this.random()
+      for (const [k, p] of PIECE_ODDS) {
+        kind = k
+        if ((r -= p) < 0) break
+      }
+      x = (this.random() * 2 - 1) * this.arenaHalf
     }
-    const w = PIECE_W[kind]
-    const span = this.arenaHalf - w / 2 - 6
-    const x = (this.random() * 2 - 1) * span
+    const span = this.arenaHalf - PIECE_W[kind] / 2 - 6
+    x = Math.max(-span, Math.min(span, x))
     const t = 1 - this.timeLeft / this.duration
     const id = this.nextId++
     this.falling = { id, kind, x, y: SPAWN_Y, vy: FALL_START + (FALL_END - FALL_START) * t }

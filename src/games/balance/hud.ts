@@ -41,14 +41,13 @@ export interface BalanceEndStats {
 
 export class BalanceHud {
   readonly root: HTMLElement
-  readonly held = { left: false, right: false }
   private readonly lang: Lang
   private readonly time: HTMLElement
   private readonly score: HTMLElement
   private readonly height: HTMLElement
   private readonly toasts: HTMLElement
   private readonly count: HTMLElement
-  private readonly steer: HTMLElement
+  private readonly hint: HTMLElement
   private card: HTMLElement | null = null
   private last = { time: '', score: '', height: '' }
 
@@ -71,27 +70,10 @@ export class BalanceHud {
     this.count = el('div', 'dg-count', root)
     this.count.hidden = true
 
-    this.steer = el('div', 'dg-steer', root)
-    this.steer.hidden = true
-    for (const s of ['left', 'right'] as const) {
-      const b = iconButton(`dg-btn dg-steer-btn dg-${s}`, s === 'left' ? 'chevronLeft' : 'chevronRight', this.say(s), this.steer, 56)
-      const down = (e: PointerEvent) => {
-        e.preventDefault()
-        b.setPointerCapture?.(e.pointerId)
-        this.held[s] = true
-        b.classList.add('dg-on')
-      }
-      const up = () => {
-        this.held[s] = false
-        b.classList.remove('dg-on')
-      }
-      b.addEventListener('pointerdown', down)
-      b.addEventListener('pointerup', up)
-      b.addEventListener('pointercancel', up)
-      b.addEventListener('lostpointercapture', up)
-      b.addEventListener('contextmenu', (e) => e.preventDefault())
-      b.tabIndex = -1
-    }
+    // Played by dragging the board (BalanceMinigame), so no steering buttons:
+    // a hint under the board until the first drag.
+    this.hint = el('div', 'dg-drag-hint', root, this.say('dragHint'))
+    this.hint.hidden = true
     host.appendChild(root)
   }
 
@@ -104,13 +86,13 @@ export class BalanceHud {
   }
 
   setPlaying(on: boolean): void {
-    this.steer.hidden = !on
     this.root.classList.toggle('dg-playing', on)
-    if (!on) {
-      this.held.left = false
-      this.held.right = false
-      for (const b of this.steer.querySelectorAll('.dg-on')) b.classList.remove('dg-on')
-    }
+    this.hint.hidden = !on
+  }
+
+  /** The player has grabbed the board: the hint has done its job. */
+  dragged(): void {
+    this.hint.hidden = true
   }
 
   update(s: BalanceHudState): void {

@@ -6,7 +6,7 @@ The first product is the **MODU Dreamer set**: 7 foam blocks, 18 pegs, 4 swirly 
 
 ## What the guide does
 
-- **Catalog**: all 27 builds with rendered thumbnails, filters, ages, build time and step count. A build with a mini game has a second badge of its own, a game controller in teal, in the corner opposite "3D".
+- **Catalog**: all 27 builds with rendered thumbnails, filters, ages, build time and step count. A build with a mini game has a second badge of its own, a game controller, in the corner opposite "3D" and with the same outlined border.
 - **Builder**, one build at a time, as slides: step pills along the bottom; on the 3D view, the previous and next step on its sides, autoplay in its bottom-left corner and "reset view" in its bottom-right corner. On a wide screen the stage is capped, so these controls stay close together around the build:
   1. **Result** (★): the finished build on a turntable, with a description, the booklet tip, a safety note for swirly-wheel builds, **Start building**, and the build's mini game: **Living Room Drift** on the four builds that ride on swirly wheels (Scooter Board, Wheely Cart, Swirly Ride and Long Ride) and **Balance Tower** on the Balance Board (see below). Other builds show the button marked "soon".
   2. **Parts**: everything the build needs, laid out on a mat in front of it.
@@ -15,6 +15,7 @@ The first product is the **MODU Dreamer set**: 7 foam blocks, 18 pegs, 4 swirly 
   Jumping any number of steps forward or back animates every step in between, in order: forward adds parts, back returns them to the mat. A click during an animation just changes the target. Autoplay, replay step, the keyboard (← → Home End, Space, R, Esc) and reduced motion are all supported.
 - **Languages**: Turkish and English, picked from the URL. The launcher passes on the store page's language.
 - **Colourways**: all four Dreamer colourways, picked from the URL or the store SKU.
+- **The store's look**: on every screen the guide wears hupalupa.store's theme, read off its live pages: white page, Quicksand in black, hairline #eee borders with 4px corners and no soft shadows, outlined tags like its "YENİ", round icon buttons with a black ring, black-ringed controls with a 2px coloured offset, teal buttons, and its four-colour stripe. From 992px the layout follows its desktop too: the 1170px container, a 38px page title, and four builds a row, as the store shows four products a row. Phones keep their own layout.
 
 ## Living Room Drift
 
@@ -22,7 +23,7 @@ The mini game of the four builds on swirly wheels: Scooter Board, Wheely Cart, S
 
 - **The room** is new every round: a figure 8 of straights and rounded bends, standing upright with one loop above the other (an 8, not an ∞, so it suits a phone held upright), crossing itself on a straight in the middle, lined with cushions, book stacks and toy blocks (none in the way at the crossing). Sheets of paper on the floor carry arrows drawn in crayon, as if by a child, pointing the way and into the bends ahead. The room is sized to the track, with a sofa, TV, shelf, armchairs, plants, a rug and a coffee table placed wherever they clear it. It is all drawn from boxes, cylinders and canvas textures, so it adds no download.
 - **The rider**: a flat cut-out gingerbread cookie sits on the build holding its handles (an icing outline, chocolate-chip eyes, an icing smile, gumdrop buttons, zigzag icing on the wrists and ankles). It leans into the turns, wobbles after a crash and cheers at each lap. Long Ride drives towards its handles' end, so the toddler faces the way it goes.
-- **Driving**: the car drives itself. Steer with the ◀ ▶ buttons on screen, or the ← → keys (A and D work too). The buttons are 90s arcade buttons, with a concave cap for the finger, in the product's block colour (`--gt-block`), or the store theme's secondary teal `#51a1a1` (`--gt-secondary`) when there is none; pale colourways get a dark arrow. Holding a turn swings the tail out; the swirly wheels swivel into the slide and leave skid marks. Stuck? The ↻ button under ×, or R, puts the car back in the middle of its lane; a drift in progress is lost, but it is not a crash.
+- **Driving**: the car drives itself. Steer with the ◀ ▶ buttons on screen, or the ← → keys (A and D work too). The buttons are 90s arcade buttons, with a shallow concave cap for the finger, in the product's block colour (`--gt-block`), or the store theme's secondary teal `#51a1a1` (`--gt-secondary`) when there is none; pale colourways get a dark arrow. Holding a turn swings the tail out; the swirly wheels swivel into the slide and leave skid marks. Stuck? The ↻ button under ×, or R, puts the car back in the middle of its lane; a drift in progress is lost, but it is not a crash.
 - **Scoring**:
   - A drift earns points as it goes, and the longer it lasts, the higher its multiplier (×1, plus 1 every 1.2 s, up to ×9).
   - Points are saved when the drift ends.
@@ -35,11 +36,12 @@ The mini game of the four builds on swirly wheels: Scooter Board, Wheely Cart, S
 
 ## Balance Tower
 
-The Balance Board's mini game, a first version to build on. The board (the round block under the base) stands on a play mat, seen from the front.
+The Balance Board's mini game, a first version to build on. The board (the round block under the base) stands on a play mat, seen from the front. The room is made for a phone held upright and is the same on every screen: on a wide window it stands in the middle, and the camera refits it whenever the view changes shape, so nothing goes off screen.
 
-- **Blocks fall** one at a time from above, Tetris-like: squares, rounds and angles from the set, faster as the minute goes on. A pale ghost shows where the falling block would land.
-- **Slide the board** with the ◀ ▶ buttons or the ← → keys (A and D too) to catch them. Caught blocks stack up; one on the board scores 10, one a row higher 20, and so on.
-- **Keep it level**: weight off-centre tips the board, more so as the stack grows. Sliding towards the low side swings the stack back. Tipped too far, the top block on the low side falls off and takes its points with it.
+- **Blocks fall** one at a time from above: squares, rounds and angles from the set, faster as the minute goes on. Most are sent to fit a gap: the right size for the widest opening in the lowest unfinished row, dropped over it. A pale ghost shows where the falling block would land.
+- **Drag the board**: grab the view anywhere with a finger or the mouse and drag left and right; the board follows. (On a keyboard, ← → and A D work too.) There are no buttons on screen.
+- **Catch the blocks**: a block sticks to the first thing it touches, the board or another block, even hanging over an edge. One on the board scores 10, one a row higher 20, and so on.
+- **Keep it level**: weight off-centre tips the board, more so as the stack grows. Dragging towards the low side swings the stack back. Tipped too far, the top block on the low side falls off and takes its points with it.
 - **Full rows clear**: a row covering the board from end to end disappears for 100 points, and what was above it drops down.
 - **Rounds** last one minute and end on the same "Bed time / Food time / Bath time" screen, with blocks caught, rows cleared, blocks dropped and the best score on this device.
 

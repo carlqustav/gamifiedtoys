@@ -1,18 +1,26 @@
-/* Toy guide UI. Plain CSS; the guide is a page of its own, so nothing here meets the store's styles. */
+/* Toy guide UI. Plain CSS; the guide is a page of its own, so nothing here
+   meets the store's styles, but it wears the store's look (see the end). */
 :root {
-  --gt-bg: #f4efe8;
-  --gt-surface: #fffdf9;
-  --gt-ink: #2d2620;
-  --gt-muted: #786c62;
-  --gt-line: #e6ddd2;
+  --gt-bg: #ffffff;
+  --gt-surface: #ffffff;
+  --gt-ink: #000000;
+  --gt-muted: #888888;
+  --gt-line: #eeeeee;
   --gt-primary: #f5be49;
   --gt-primary-deep: #e7a92b;
   --gt-primary-ink: #3a2a05;
   /* The store theme's secondary: the teal of its active tabs, badges and progress bars. */
   --gt-secondary: #51a1a1;
   --gt-hint: #ff7a2f;
-  --gt-radius: 18px;
-  --gt-shadow: 0 6px 24px rgba(68, 48, 28, 0.1), 0 1px 3px rgba(68, 48, 28, 0.08);
+  --gt-radius: 4px;
+  --gt-shadow: none;
+  /* hupalupa.store's own colours, read off its pages. */
+  --gt-store-teal: #51a1a1;
+  --gt-store-tag: #4e9897;
+  --gt-store-green: #36b293;
+  --gt-store-purple: #6c6aa1;
+  --gt-store-red: #e64461;
+  --gt-store-stripe: repeating-linear-gradient(90deg, #f5be49 0 120px, #51a1a1 120px 240px, #e64461 240px 360px, #6c6aa1 360px 480px);
   --gt-font: 'Quicksand Variable', 'Quicksand', ui-rounded, system-ui, -apple-system, 'Segoe UI', sans-serif;
   color-scheme: light;
 }
@@ -875,6 +883,322 @@ a:focus-visible,
 
   .gt-leave + .gt-brand {
     display: none;
+  }
+}
+
+/* ── hupalupa.store's look ────────────────────────────────────────────────
+   On every screen the guide wears the store's theme, as read off its live
+   pages: a white page with Quicksand in black; hairline #eee borders, 4px
+   corners and no soft shadows; outlined tags like its "YENİ"; round icon
+   buttons with a black ring, like its favourite button; black-ringed controls
+   with a 2px coloured offset, like its search box and header buttons; teal
+   buttons with 10px corners; and its four-colour stripe. Phones keep their own
+   layout; from 992px (below) the layout follows the store's desktop too.
+   BuilderView paints the 3D studio in --gt-bg. */
+.gt-topbar {
+  border-bottom: 1px solid var(--gt-line);
+}
+
+.gt-back,
+.gt-lang {
+  border: 1px solid #000;
+  border-radius: 4px;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+}
+
+.gt-back {
+  box-shadow: 2px 0 0 0 var(--gt-store-green), 0 2px 0 0 var(--gt-store-green);
+}
+
+.gt-lang {
+  box-shadow: 2px 0 0 0 var(--gt-store-purple), 0 2px 0 0 var(--gt-store-purple);
+}
+
+.gt-swatch.is-on {
+  border-color: #000;
+}
+
+/* Round icon buttons: white with a black ring. */
+.gt-icon-btn,
+.gt-round-btn,
+.gt-side {
+  border: 1px solid #000;
+  background: #fff;
+  box-shadow: none;
+}
+
+.gt-side-next {
+  background: var(--gt-primary);
+}
+
+.gt-auto.is-on {
+  background: #000;
+  color: #fff;
+}
+
+.gt-catalog-intro h1 {
+  font-weight: 600;
+}
+
+.gt-catalog-intro p {
+  color: #000;
+  font-size: 13px;
+  font-weight: 400;
+}
+
+/* The filters, then the store's stripe under them. */
+.gt-filters {
+  padding-bottom: 18px;
+  background: var(--gt-store-stripe) left bottom / 100% 4px no-repeat;
+}
+
+.gt-filter {
+  border: 1px solid var(--gt-line);
+  border-radius: 4px;
+  background: #fff;
+  color: #000;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+}
+
+.gt-filter.is-on {
+  border-color: #000;
+  background: #fff;
+  color: #000;
+  box-shadow: 2px 0 0 0 var(--gt-store-teal), 0 2px 0 0 var(--gt-store-teal);
+}
+
+/* Product cards. */
+.gt-build-card {
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--gt-line);
+  border-radius: 4px;
+  background: #fff;
+  box-shadow: none;
+  text-align: center;
+  transition: border-color 0.15s ease;
+}
+
+.gt-build-card:not(.is-soon):hover {
+  transform: none;
+  border-color: #ccc;
+  box-shadow: none;
+}
+
+.gt-thumb {
+  border-radius: 0;
+  background: #fff;
+}
+
+/* Tags like the store's "YENİ": "3D" in one top corner, the game controller in the other, with the same border. */
+.gt-badge {
+  top: 15px;
+  left: 15px;
+  height: 25px;
+  padding: 0 10px;
+  border: 1px solid #ddd;
+  border-radius: 4px;
+  background: #fff;
+  color: var(--gt-muted);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 23px;
+  text-transform: uppercase;
+}
+
+.gt-badge.is-3d {
+  border-color: var(--gt-store-tag);
+  background: #fff;
+  color: var(--gt-store-tag);
+}
+
+.gt-badge.gt-badge-game {
+  top: 15px;
+  right: 15px;
+  left: auto;
+  justify-content: center;
+  padding: 0 6px;
+  border-color: var(--gt-store-tag);
+  background: #fff;
+  color: var(--gt-store-tag);
+}
+
+.gt-build-name {
+  margin: 16px 15px 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.gt-build-meta {
+  justify-content: center;
+  margin: 12px 15px 0;
+  padding: 12px 0 18px;
+  border-top: 1px solid var(--gt-line);
+  color: #000;
+  font-size: 14px;
+  font-weight: 400;
+}
+
+/* Builder. */
+.gt-card {
+  border: 1px solid var(--gt-line);
+  box-shadow: none;
+}
+
+.gt-card-kicker {
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.5px;
+}
+
+.gt-chip {
+  border: 1px solid var(--gt-line);
+  border-radius: 4px;
+  background: #fff;
+}
+
+.gt-tip,
+.gt-safety {
+  border-radius: 4px;
+}
+
+.gt-btn {
+  border-radius: 10px;
+  font-size: 14px;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+}
+
+.gt-btn-primary {
+  border: 1px solid var(--gt-store-teal);
+  background: var(--gt-store-teal);
+  color: #fff;
+  box-shadow: none;
+}
+
+.gt-btn-play {
+  background: #000;
+  color: #fff;
+  box-shadow: none;
+}
+
+.gt-btn-game {
+  border: 1px dashed #ccc;
+  background: #fff;
+}
+
+.gt-soon {
+  border-radius: 4px;
+}
+
+.gt-pill {
+  border: 1px solid var(--gt-line);
+  border-radius: 4px;
+  font-size: 14px;
+}
+
+.gt-pill-done {
+  border-color: var(--gt-primary);
+  background: #fff;
+}
+
+.gt-pill-current {
+  border-color: #000;
+  background: var(--gt-primary);
+  color: #000;
+}
+
+/* ── Desktop: the store's layout ───────────────────────────────────────────
+   From 992px, its breakpoint for four products a row (Bootstrap col-lg-3):
+   everything in its 1170px container, its 38px page title, and the products
+   four to a row with 30px gutters. */
+@media (min-width: 992px) {
+  .gt-topbar {
+    min-height: 76px;
+    padding: 14px max(15px, calc((100% - 1140px) / 2));
+  }
+
+  .gt-title {
+    font-size: 20px;
+  }
+
+  .gt-back,
+  .gt-lang {
+    height: 44px;
+  }
+
+  .gt-back {
+    padding: 0 16px 0 10px;
+  }
+
+  .gt-lang {
+    min-width: 50px;
+  }
+
+  .gt-catalog {
+    padding: 0 15px 48px;
+  }
+
+  .gt-catalog-intro,
+  .gt-grid {
+    max-width: 1140px;
+    margin-inline: auto;
+  }
+
+  .gt-catalog-intro h1 {
+    margin: 26px 0 6px;
+    font-size: 38px;
+  }
+
+  .gt-catalog-intro p {
+    margin: 0;
+  }
+
+  /* The stripe runs the page's full width, the filters stay in the container. */
+  .gt-filters {
+    flex-wrap: wrap;
+    gap: 10px;
+    margin: 0 -15px 30px;
+    padding: 22px max(15px, calc((100% + 30px - 1140px) / 2)) 30px;
+    overflow: visible;
+  }
+
+  .gt-filter {
+    height: 40px;
+    padding: 0 16px;
+  }
+
+  .gt-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 30px;
+  }
+
+  .gt-thumb {
+    aspect-ratio: 1;
+  }
+
+  /* Builder: in the store's container, its 30px gutter between view and card. */
+  .gt-builder {
+    grid-template-columns: minmax(0, 1fr) 360px;
+    column-gap: 30px;
+    max-width: 1170px;
+    padding: 0 15px;
+  }
+
+  .gt-builder.gt-playing {
+    column-gap: 0;
+    padding: 0;
+  }
+
+  .gt-card {
+    margin-top: 16px;
+    padding: 20px;
   }
 }
 

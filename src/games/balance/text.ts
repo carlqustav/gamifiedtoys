@@ -10,7 +10,7 @@ export const BALANCE_TEXT = {
     'Bloklar yağıyor! Denge tahtasını kaydır, onları yakala ve kuleni devirmeden yükselt.',
     'Blocks are falling! Slide the balance board to catch them, and build a tower without tipping it.',
   ),
-  howMove: t('Tahtayı ◀ ▶ düğmeleriyle ya da ← → tuşlarıyla kaydır.', 'Slide the board with the ◀ ▶ buttons, or the ← → keys.'),
+  howMove: t('Tahtayı parmağınla ya da fareyle tutup sağa sola sürükle.', 'Grab the board with your finger or the mouse and drag it left and right.'),
   howBalance: t(
     'Ağırlık bir yana binerse tahta yatar. Sonraki bloğu öbür yana koy ya da tahtayı alçalan yana kaydırıp dengele.',
     'Too much weight on one side tips the board. Catch the next block on the other side, or slide towards the low side to steady it.',
@@ -25,8 +25,7 @@ export const BALANCE_TEXT = {
   spill: t('Kaydı!', 'Slid off!'),
   miss: t('Kaçtı', 'Missed'),
   exit: t('Oyundan çık', 'Exit game'),
-  left: t('Sola kaydır', 'Slide left'),
-  right: t('Sağa kaydır', 'Slide right'),
+  dragHint: t('Tahtayı tut ve sürükle', 'Grab the board and drag'),
   timeUp: t('Süre doldu!', 'Time’s up!'),
   caught: t('Yakalanan', 'Caught'),
   rows: t('Silinen sıra', 'Rows cleared'),

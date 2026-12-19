@@ -8,7 +8,8 @@
   --dg-primary-deep: var(--gt-primary-deep, #e7a92b);
   --dg-primary-ink: var(--gt-primary-ink, #3a2a05);
   --dg-secondary: var(--gt-secondary, #51a1a1);
-  --dg-shadow: var(--gt-shadow, 0 6px 24px rgba(68, 48, 28, 0.1), 0 1px 3px rgba(68, 48, 28, 0.08));
+  /* Its own shadow, not the guide's (flat, like the store's): the HUD floats over a 3D scene and needs it to stand out. */
+  --dg-shadow: 0 6px 20px rgba(0, 0, 0, 0.12), 0 1px 3px rgba(0, 0, 0, 0.1);
   position: absolute;
   inset: 0;
   z-index: 2;
@@ -247,13 +248,14 @@
 /* Arcade buttons, as on 90s cabinets: a cap in the product's colour (the
    store theme's secondary teal when there is none) standing on a short
    collar in a dark ring, its top dished in so a finger fits. Lit from above:
-   the rim catches the light on top, the dish is shaded under its upper lip
-   and brightens towards its lower edge, which is what reads as concave.
+   the rim catches the light on top, and the dish is faintly shaded under its
+   upper lip and faintly lighter at its lower edge, which reads as concave.
    Held down, the cap sinks into the ring. */
 .dg-steer-btn {
   --b: var(--gt-block, var(--dg-secondary));
   --b-dark: rgba(20, 12, 6, 0.55);
-  --b-light: rgba(255, 255, 255, 0.55);
+  --b-dish: var(--b);
+  --b-glow: var(--b);
   --lift: 7px;
   position: relative;
   width: 92px;
@@ -285,7 +287,8 @@
 @supports (color: color-mix(in oklab, red, blue)) {
   .dg-steer-btn {
     --b-dark: color-mix(in oklab, var(--b) 60%, #140c06);
-    --b-light: color-mix(in oklab, var(--b) 45%, #fff);
+    --b-dish: color-mix(in oklab, var(--b) 88%, #000);
+    --b-glow: color-mix(in oklab, var(--b) 88%, #fff);
   }
 }
 
@@ -301,16 +304,15 @@
   position: absolute;
   inset: 10px;
   border-radius: 50%;
-  background:
-    radial-gradient(ellipse 46% 22% at 50% 80%, rgba(255, 255, 255, 0.38), rgba(255, 255, 255, 0) 100%),
-    linear-gradient(180deg, var(--b-dark) 0%, var(--b) 42%, var(--b) 62%, var(--b-light) 100%);
+  /* A shallow dish: only a faint shade under the top lip and a faint
+     lightening at the bottom, so the colour stays clean. */
+  background: linear-gradient(180deg, var(--b-dish) 0%, var(--b) 30%, var(--b) 75%, var(--b-glow) 100%);
   border: 3px solid var(--b);
   box-shadow:
     0 var(--lift) 0 var(--b-dark),
-    0 calc(var(--lift) + 2px) 5px rgba(0, 0, 0, 0.55),
-    0 -1px 0 rgba(255, 255, 255, 0.45),
-    inset 0 7px 9px rgba(0, 0, 0, 0.32),
-    inset 0 -2px 2px rgba(255, 255, 255, 0.4);
+    0 calc(var(--lift) + 2px) 5px rgba(0, 0, 0, 0.45),
+    0 -1px 0 rgba(255, 255, 255, 0.35),
+    inset 0 2px 3px rgba(0, 0, 0, 0.12);
   transform: translateY(calc(-1 * var(--lift)));
   transition: transform 0.05s, box-shadow 0.05s;
 }
@@ -326,10 +328,9 @@
   transform: translateY(-1px);
   box-shadow:
     0 1px 0 var(--b-dark),
-    0 2px 3px rgba(0, 0, 0, 0.5),
-    0 -1px 0 rgba(255, 255, 255, 0.3),
-    inset 0 8px 10px rgba(0, 0, 0, 0.38),
-    inset 0 -2px 2px rgba(255, 255, 255, 0.3);
+    0 2px 3px rgba(0, 0, 0, 0.45),
+    0 -1px 0 rgba(255, 255, 255, 0.25),
+    inset 0 2px 4px rgba(0, 0, 0, 0.18);
   filter: brightness(0.93);
 }
 
@@ -527,5 +528,42 @@
     100% {
       opacity: 0;
     }
+  }
+}
+
+/* Balance Tower: played by dragging, so instead of steering buttons a hint
+   under the board, nudging side to side, until the first drag. */
+.dg-drag-hint {
+  position: absolute;
+  left: 50%;
+  bottom: max(22px, env(safe-area-inset-bottom));
+  padding: 10px 18px;
+  border-radius: 999px;
+  background: var(--dg-surface);
+  box-shadow: var(--dg-shadow);
+  font-size: 15px;
+  font-weight: 700;
+  white-space: nowrap;
+  transform: translateX(-50%);
+  animation: dg-nudge 1.6s ease-in-out infinite;
+}
+
+.dg-drag-hint[hidden] {
+  display: none;
+}
+
+@keyframes dg-nudge {
+  0%,
+  100% {
+    transform: translateX(calc(-50% - 14px));
+  }
+  50% {
+    transform: translateX(calc(-50% + 14px));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dg-drag-hint {
+    animation: none;
   }
 }

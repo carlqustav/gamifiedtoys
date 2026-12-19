@@ -104,6 +104,8 @@ export function BuilderView(props: BuilderViewProps) {
     assembly.load(build)
     viewer.add(assembly.root)
     viewer.fitShadow(assembly.workBounds)
+    // The studio takes the page's own colour (--gt-bg): the store's white.
+    viewer.setBackground(getComputedStyle(host).getPropertyValue('--gt-bg').trim() || '#ffffff')
     const player = new BuildPlayer(build.steps.length, { reducedMotion: reduced })
     player.snap(builtSteps(slideRef.current, build.steps.length))
     let wasBusy = false

@@ -68,10 +68,14 @@ export class Viewer {
   private disposed = false
   private width = 1
   private height = 1
+  /** The studio colour, shared by the background, the fog and the floor. */
+  private readonly bg: Color
+  private readonly fog: Fog
 
   constructor(container: HTMLElement, opts: ViewerOptions = {}) {
     this.container = container
     const bg = new Color(opts.background ?? '#f4efe8')
+    this.bg = bg
 
     const renderer = new WebGLRenderer({ antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: false })
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))
@@ -88,7 +92,8 @@ export class Viewer {
 
     const scene = this.scene
     scene.background = bg
-    scene.fog = new Fog(bg, 420, 1100)
+    this.fog = new Fog(bg, 420, 1100)
+    scene.fog = this.fog
 
     const pmrem = new PMREMGenerator(renderer)
     this.envTexture = pmrem.fromScene(new RoomEnvironment(), 0.04).texture
@@ -152,6 +157,18 @@ export class Viewer {
     this.resizeObserver = new ResizeObserver(() => this.resize())
     this.resizeObserver.observe(container)
     this.resize()
+  }
+
+  /**
+   * Change the studio colour (background, fog and floor together), to match
+   * the page around the view. Done in place, so a game that takes the fog
+   * away and puts it back later gets the new colour too.
+   */
+  setBackground(color: string): void {
+    this.bg.set(color)
+    this.fog.color.set(color)
+    ;(this.floor.material as MeshBasicMaterial).color.set(color)
+    this.invalidate()
   }
 
   get aspect(): number {

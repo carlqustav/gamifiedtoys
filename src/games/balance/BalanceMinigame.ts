@@ -1,6 +1,8 @@
 // "Balance Tower" for the Balance Board: blocks from the set fall, the player
-// slides the board to catch them, and it rocks on its round block under the
-// load. Runs inside the guide's own viewer (see engine/minigame.ts): it takes
+// grabs the board (mouse or finger, anywhere on the view) and drags it left
+// and right to catch them, and it rocks on its round block under the load.
+// The room is the same phone-sized one on every screen; the camera refits it
+// to the view whenever the view changes shape, so nothing spills off screen. Runs inside the guide's own viewer (see engine/minigame.ts): it takes
 // over the camera, moves and tilts the assembled build, adds the blocks and a
 // play mat, and puts all of that back when it stops.
 import {
@@ -9,7 +11,10 @@ import {
   Mesh,
   MeshBasicMaterial,
   MeshStandardMaterial,
+  Plane,
   Quaternion,
+  Raycaster,
+  Vector2,
   Vector3,
   type Object3D,
 } from 'three'
@@ -24,6 +29,8 @@ export function balanceMinigame(build: string): MinigameDef {
 }
 
 const FOV = 38
+/** Half the width of the room the board slides in (cm): made for a phone held upright, and the same everywhere. */
+const ARENA_HALF = 72
 /** Seen from the front, a little from above. */
 const PITCH = (8 * Math.PI) / 180
 const Z = new Vector3(0, 0, 1)
@@ -96,6 +103,20 @@ class BalanceMinigame implements Minigame {
   private readonly onBlur = () => {
     this.keys.left = false
     this.keys.right = false
+    this.letGo()
+  }
+  /** The drag in progress: which pointer, where it grabbed (world x) and where the board was then. */
+  private drag: { id: number; grabX: number; boardX: number } | null = null
+  private readonly ray = new Raycaster()
+  private readonly front = new Plane(new Vector3(0, 0, 1), 0)
+  private readonly ndc = new Vector2()
+  private readonly hit = new Vector3()
+  /** The view's shape the camera was last fitted to. */
+  private framedAspect = 0
+  private readonly onPointerDown = (e: PointerEvent) => this.grab(e)
+  private readonly onPointerMove = (e: PointerEvent) => this.move(e)
+  private readonly onPointerUp = (e: PointerEvent) => {
+    if (this.drag?.id === e.pointerId) this.letGo()
   }
 
   start(ctx: MinigameContext): void {
@@ -125,6 +146,12 @@ class BalanceMinigame implements Minigame {
     window.addEventListener('keydown', this.onKeyDown, true)
     window.addEventListener('keyup', this.onKeyUp, true)
     window.addEventListener('blur', this.onBlur)
+    const canvas = viewer.renderer.domElement
+    canvas.addEventListener('pointerdown', this.onPointerDown)
+    canvas.addEventListener('pointermove', this.onPointerMove)
+    canvas.addEventListener('pointerup', this.onPointerUp)
+    canvas.addEventListener('pointercancel', this.onPointerUp)
+    canvas.style.cursor = 'grab'
     this.unhook = viewer.addHook((dt) => this.frame(dt))
     this.newRound()
     this.stage = 'intro'
@@ -139,6 +166,13 @@ class BalanceMinigame implements Minigame {
     window.removeEventListener('keydown', this.onKeyDown, true)
     window.removeEventListener('keyup', this.onKeyUp, true)
     window.removeEventListener('blur', this.onBlur)
+    const canvas = ctx.viewer.renderer.domElement
+    canvas.removeEventListener('pointerdown', this.onPointerDown)
+    canvas.removeEventListener('pointermove', this.onPointerMove)
+    canvas.removeEventListener('pointerup', this.onPointerUp)
+    canvas.removeEventListener('pointercancel', this.onPointerUp)
+    canvas.style.cursor = ''
+    this.drag = null
     this.hud?.dispose()
     this.clearPieces()
     this.disposeMat()
@@ -176,11 +210,10 @@ class BalanceMinigame implements Minigame {
   private newRound(): void {
     const ctx = this.ctx!
     this.clearPieces()
-    // Phones in portrait get a narrower room, so the blocks stay big enough to see.
-    const arenaHalf = ctx.viewer.aspect < 1 ? 72 : 150
-    this.game = new BalanceGame({ arenaHalf })
-    this.playMat(arenaHalf)
-    this.frameCamera(arenaHalf)
+    this.drag = null
+    this.game = new BalanceGame({ arenaHalf: ARENA_HALF })
+    this.playMat(ARENA_HALF)
+    this.frameCamera()
     this.place()
     this.hud!.update(this.hudState())
     ctx.viewer.invalidate()
@@ -219,9 +252,11 @@ class BalanceMinigame implements Minigame {
     this.mat = null
   }
 
-  /** The whole room in view, from the floor to where the blocks appear. */
-  private frameCamera(arenaHalf: number): void {
+  /** The whole room in view, from the floor to where the blocks appear, whatever the view's shape. */
+  private frameCamera(): void {
     const { viewer } = this.ctx!
+    const arenaHalf = ARENA_HALF
+    this.framedAspect = viewer.aspect
     const half = (FOV * Math.PI) / 360
     const tanV = Math.tan(half)
     const top = SPAWN_Y + PIECE_H + 18
@@ -262,13 +297,53 @@ class BalanceMinigame implements Minigame {
   }
 
   private input(): number {
-    const h = this.hud!.held
-    return (this.keys.right || h.right ? 1 : 0) - (this.keys.left || h.left ? 1 : 0)
+    return (this.keys.right ? 1 : 0) - (this.keys.left ? 1 : 0)
+  }
+
+  /** World x on the board's plane under a pointer, or null. */
+  private pointerX(e: PointerEvent): number | null {
+    const { viewer } = this.ctx!
+    const r = viewer.renderer.domElement.getBoundingClientRect()
+    this.ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1)
+    this.ray.setFromCamera(this.ndc, viewer.camera)
+    return this.ray.ray.intersectPlane(this.front, this.hit) ? this.hit.x : null
+  }
+
+  /** Grab the board anywhere on the view; it then follows the pointer's moves. */
+  private grab(e: PointerEvent): void {
+    const game = this.game
+    if (!game || this.stage !== 'playing' || this.drag) return
+    const x = this.pointerX(e)
+    if (x === null) return
+    e.preventDefault()
+    ;(e.target as Element).setPointerCapture?.(e.pointerId)
+    this.drag = { id: e.pointerId, grabX: x, boardX: game.boardX }
+    game.dragTo = game.boardX
+    this.ctx!.viewer.renderer.domElement.style.cursor = 'grabbing'
+    this.hud?.dragged()
+    this.ctx!.viewer.invalidate()
+  }
+
+  private move(e: PointerEvent): void {
+    const d = this.drag
+    if (!d || d.id !== e.pointerId || !this.game) return
+    const x = this.pointerX(e)
+    if (x === null) return
+    this.game.dragTo = d.boardX + (x - d.grabX)
+    this.ctx!.viewer.invalidate()
+  }
+
+  private letGo(): void {
+    this.drag = null
+    if (this.game) this.game.dragTo = null
+    if (this.ctx) this.ctx.viewer.renderer.domElement.style.cursor = 'grab'
   }
 
   private frame(dt: number): boolean {
     const game = this.game
     if (!game || !this.hud) return false
+    // The view changed shape (a resized window, a turned phone): refit the same room.
+    if (Math.abs(this.ctx!.viewer.aspect - this.framedAspect) > 1e-3) this.frameCamera()
     if (this.stage === 'playing' || this.stage === 'ending') {
       for (const e of game.update(dt, this.input())) this.onEvent(e)
       if (this.stage === 'ending') {

@@ -313,6 +313,12 @@ for (const [id, lang, viewport] of [
   await idle(page)
   const name = (n: string) => `game-${id}-${n}`
   await shot(page, name('1-result'))
+  // The Play button's label stands out from its button.
+  const play = await page.evaluate(() => {
+    const c = getComputedStyle(document.querySelector('.gt-btn-play')!)
+    return [c.backgroundColor, c.color]
+  })
+  check(play[0] !== play[1], `the Play button's text is the colour of the button: ${play.join(' on ')}`)
 
   // Play pressed while the parts are still flying back in from the tray:
   // the game gets the whole build, and no tray.
@@ -496,6 +502,11 @@ for (const [lang, viewport] of [
   await page.goto(`${base}/modu-dreamer.html?lang=en&build=rocker`)
   await idle(page)
   if ((await page.locator('.gt-btn-play').count()) !== 0 || !(await page.locator('.gt-btn-game[disabled]').isVisible())) errors.push('rocker: expected the disabled "Soon" game button')
+  const soon = await page.evaluate(() => {
+    const c = getComputedStyle(document.querySelector('.gt-btn-game')!)
+    return [c.backgroundColor, c.color]
+  })
+  if (soon[0] === soon[1]) errors.push(`rocker: the "Soon" button's text is the colour of the button: ${soon.join(' on ')}`)
   await page.close()
 }
 

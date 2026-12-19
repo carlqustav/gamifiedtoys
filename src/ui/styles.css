@@ -796,6 +796,16 @@ a:focus-visible,
   white-space: nowrap;
 }
 
+/* Labels in capitals: their box trimmed to the capitals, so centring the box
+   centres the letters. Without it, Quicksand's line box (room for descenders)
+   left them a pixel or two low on some screens. Browsers without text-box
+   keep the line box. */
+.gt-btn-label,
+.gt-btn-short,
+.gt-card-btn > span {
+  text-box: trim-both cap alphabetic;
+}
+
 .gt-btn-primary {
   flex: 1 1 auto;
   min-width: 0;

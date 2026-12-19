@@ -114,7 +114,7 @@ function BuildCard({ lang, build, picture, thumb, game, onOpen }: CardProps) {
               onOpen(build.id)
             }}
           >
-            {tr(lang, 'seeBuild')}
+            <span>{tr(lang, 'seeBuild')}</span>
           </button>
           {game && (
             <button

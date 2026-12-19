@@ -271,6 +271,11 @@ export class BalanceHud {
     const again = el('button', 'dg-cta', actions, this.say('again'))
     again.type = 'button'
     again.addEventListener('click', onAgain)
+    // Not wired to the store yet: it does nothing for now, like the builder's.
+    const buy = el('button', 'dg-buy', actions)
+    buy.type = 'button'
+    buy.innerHTML = iconSvg('bag', 20)
+    el('span', '', buy, this.say('buy'))
     const back = el('button', 'dg-secondary', actions, this.say('back'))
     back.type = 'button'
     back.addEventListener('click', onBack)

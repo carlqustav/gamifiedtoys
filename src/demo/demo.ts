@@ -1,8 +1,10 @@
-// Demo product page: colour picker plus the guide link, wired exactly as a store page would.
+// Demo product page: the guide link, wired exactly as a store page would,
+// plus a colour picker when the page has one (#colorways; the owner took it
+// off the page for now, so the colourway comes from the URL alone).
 import { attach } from '../launcher/launcher'
 import { DREAMER_COLORWAYS } from '../toys/modu/colorways'
 
-const box = document.getElementById('colorways')!
+const box = document.getElementById('colorways')
 const link = document.getElementById('open-guide')!
 
 const find = (id: string | null) => DREAMER_COLORWAYS.find((x) => x.id === id) ?? DREAMER_COLORWAYS[0]
@@ -18,7 +20,7 @@ function choose(id: string) {
   history.replaceState(history.state, '', url)
 }
 
-for (const c of DREAMER_COLORWAYS) {
+for (const c of box ? DREAMER_COLORWAYS : []) {
   const label = document.createElement('label')
   label.title = c.name.tr
   const input = document.createElement('input')
@@ -34,7 +36,7 @@ for (const c of DREAMER_COLORWAYS) {
   swatch.style.setProperty('--a', c.block)
   swatch.style.setProperty('--b', c.accent)
   label.append(input, swatch)
-  box.append(label)
+  box?.append(label)
 }
 
 choose(initial.id)

@@ -222,10 +222,15 @@ const authored = DREAMER_BUILDS.filter((b) => AUTHORED[b.id])
   const query = () => new URL(page.url()).searchParams
 
   await page.goto(store)
-  // Pick another colourway first: the link has to carry it, and the product
-  // page has to show it again when the shopper comes back.
-  const colorway = await page.locator('#colorways input').nth(1).getAttribute('value')
-  await page.locator('#colorways label').nth(1).click()
+  // The link has to carry the colourway, and the product page has to show it
+  // again when the shopper comes back. With a colour picker on the page, pick
+  // another one first; without (the owner took it off for now), the page's own.
+  const picker = (await page.locator('#colorways input').count()) > 0
+  let colorway = new URL(page.url()).searchParams.get('colorway')
+  if (picker) {
+    colorway = await page.locator('#colorways input').nth(1).getAttribute('value')
+    await page.locator('#colorways label').nth(1).click()
+  }
   const productPage = page.url()
   check(query().get('colorway') === colorway, 'the demo page did not put the colourway in its URL')
   await shot(page, 'store-1-page')
@@ -244,7 +249,8 @@ const authored = DREAMER_BUILDS.filter((b) => AUTHORED[b.id])
   await page.waitForURL(productPage)
   await page.waitForSelector('#open-guide')
   check((await page.evaluate(() => history.length)) === entries + 1, 'the back button added a history entry instead of going back')
-  check((await page.locator('#colorways input:checked').getAttribute('value')) === colorway, 'the product page lost the colourway picked')
+  if (picker) check((await page.locator('#colorways input:checked').getAttribute('value')) === colorway, 'the product page lost the colourway picked')
+  else check(query().get('colorway') === colorway, 'the product page lost its colourway')
   await shot(page, 'store-3-back')
 
   // Into a build: the browser's Back walks build → catalog → product page.

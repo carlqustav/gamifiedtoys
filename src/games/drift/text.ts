@@ -46,6 +46,7 @@ export const DRIFT_TEXT = {
   yourBest: t('Rekorun: {n}', 'Your best: {n}'),
   again: t('Tekrar oyna', 'Play again'),
   back: t('Yapıya dön', 'Back to the build'),
+  buy: t('Satın al', 'Buy'),
   points: t('puan', 'points'),
 } as const
 

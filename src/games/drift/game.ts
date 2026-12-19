@@ -24,11 +24,11 @@ interface Solid {
 }
 
 /**
- * Checkpoints of a lap: the middle of each lobe of the 8 (arc lengths, in
- * race order). The centreline goes through the crossing twice; each lobe
- * runs from one pass to the other.
+ * Checkpoints of a lap: the middle of each lobe of the 8 (arc lengths). The
+ * centreline goes through the crossing twice, at s1 < s2; the lobe with the
+ * line wraps round s = 0 ([s2, L) and [0, s1]), the far lobe runs from s1 to s2.
  */
-export function lobeMarks(track: Track): number[] {
+export function lapMarks(track: Track): { home: number; other: number } {
   const { points, cum, length: L, crossing } = track
   const far = (i: number) => Math.hypot(points[i][0] - crossing.x, points[i][1] - crossing.y)
   let a = 0
@@ -40,7 +40,13 @@ export function lobeMarks(track: Track): number[] {
     if (b < 0 || far(i) < far(b)) b = i
   }
   const [s1, s2] = [cum[a], cum[b]].sort((x, y) => x - y)
-  return [(s1 + s2) / 2, ((s1 + s2 + L) / 2) % L].sort((x, y) => x - y)
+  return { home: ((s1 + s2 + L) / 2) % L, other: (s1 + s2) / 2 }
+}
+
+/** Both lobe middles, in s order. */
+export function lobeMarks(track: Track): number[] {
+  const { home, other } = lapMarks(track)
+  return [home, other].sort((x, y) => x - y)
 }
 
 /** The car starts this far behind the start line (cm). */
@@ -84,11 +90,12 @@ export class DriftGame {
   countdown: number
   laps = 0
   crashes = 0
-  /** Distance driven along the track in the race direction (unwrapped). */
+  /** Distance driven along the track in the race direction (unwrapped; goes down while driving a lobe backwards). */
   progress: number
-  /** Checkpoints of a lap (lobeMarks), and the next one to pass. Past the last, the line counts the lap. */
-  private readonly marks: readonly number[]
-  private nextMark = 0
+  /** Checkpoints of a lap (lapMarks), and which were passed since the last lap. */
+  private readonly marks: { readonly home: number; readonly other: number }
+  private homeDone = false
+  private otherDone = false
   /** Smoothed steering actually applied, -1..1. */
   steer = 0
   /** Arc length of the car's place on the track, followed lane by lane through the crossing. */
@@ -112,7 +119,7 @@ export class DriftGame {
     this.prev = { ...this.car }
     this.lastS = locate(track, p[0], p[1]).s
     this.progress = -START_BACK
-    this.marks = lobeMarks(track)
+    this.marks = lapMarks(track)
     this.solids = track.edges.map((e) => ({
       x: e.x,
       y: e.y,
@@ -234,9 +241,11 @@ export class DriftGame {
 
     // Laps. Follow the car along its own lane; if it has left it (turned off
     // at the crossing), pick it up wherever it is now without counting the
-    // jump. A lap is the middle of one lobe, the middle of the other, then
-    // the line, in that order: going round one lobe again and again (turning
-    // back into it at the crossing) never makes one.
+    // jump. A lap is the middle of the line's lobe passed the right way, the
+    // middle of the far lobe passed either way (owner's rule: turning at the
+    // crossing and driving the far lobe backwards counts too, with no hint
+    // shown), then the line passed the right way. Going round one lobe again
+    // and again never makes one.
     const L = this.track.length
     const before = this.lastS
     let at = this.where()
@@ -251,14 +260,17 @@ export class DriftGame {
     this.lastS = at.s
     this.progress += ds
     let lapped = false
+    // Passed going forward (ds > 0) or backwards (ds < 0).
+    const passes = (mark: number) => {
+      const d = ds > 0 ? (((mark - before) % L) + L) % L : (((before - mark) % L) + L) % L
+      return d > 0 && d <= Math.abs(ds)
+    }
+    if (ds !== 0 && passes(this.marks.other)) this.otherDone = true
     if (ds > 0) {
-      const passes = (mark: number) => {
-        const d = (((mark - before) % L) + L) % L
-        return d > 0 && d <= ds
-      }
-      while (this.nextMark < this.marks.length && passes(this.marks[this.nextMark])) this.nextMark++
-      if (this.nextMark === this.marks.length && passes(0)) {
-        this.nextMark = 0
+      if (passes(this.marks.home)) this.homeDone = true
+      if (passes(0) && this.homeDone && this.otherDone) {
+        this.homeDone = false
+        this.otherDone = false
         lapped = true
       }
     }

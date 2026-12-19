@@ -357,6 +357,76 @@ describe('a round', () => {
     }
   })
 
+  describe.each([2024, 13, 99])('seed %i: the far lobe may be driven either way', (seed) => {
+    const t = generateTrack(seed)
+    const L = t.length
+    const passes = t.points
+      .map((p, i) => ({ d: Math.hypot(p[0] - t.crossing.x, p[1] - t.crossing.y), s: t.cum[i] }))
+      .filter((x) => x.d < 12)
+      .map((x) => x.s)
+    // Where the lane crosses itself: the line's lobe is [s2, L) + [0, s1], the far one (s1, s2).
+    const s1 = Math.min(...passes)
+    const s2 = passes.find((x) => x - s1 > L / 4)!
+    /** Teleport the car along the centreline from s = a to s = b (either way), facing the way it goes. */
+    const drive = (g: DriftGame, a: number, b: number, evs: GameEvent[] = []) => {
+      const dir = Math.sign(b - a)
+      for (let x = a; dir * (b - x) > 0; x += dir * 3) {
+        const { p, t: tan } = pointAt(t, x)
+        const [hx, hy] = [tan[0] * dir, tan[1] * dir]
+        Object.assign(g.car, { x: p[0], y: p[1], heading: Math.atan2(hy, hx), vx: hx * 200, vy: hy * 200 })
+        evs.push(...g.update(1 / 120, 0))
+      }
+      return evs
+    }
+
+    it('the line\'s lobe the right way and the far lobe backwards make a lap', () => {
+      const g = new DriftGame(t, SIZE, { countdown: 0 })
+      const evs: GameEvent[] = []
+      drive(g, -45, s1, evs)
+      // Turn at the crossing into the far lobe, the wrong way round it.
+      drive(g, s2, s1, evs)
+      expect(evs.some((e) => e.type === 'lap')).toBe(false)
+      // Turn again at the crossing, back into the line's lobe, and over the line.
+      drive(g, s2, L + 20, evs)
+      expect(g.laps).toBe(1)
+      expect(evs.filter((e) => e.type === 'lap')).toHaveLength(1)
+      // And again, for a second lap.
+      drive(g, 20, s1)
+      drive(g, s2, s1)
+      drive(g, s2, L + 20)
+      expect(g.laps).toBe(2)
+    })
+
+    it('the whole 8 the right way is still one lap', () => {
+      const g = new DriftGame(t, SIZE, { countdown: 0 })
+      drive(g, -45, L + 20)
+      expect(g.laps).toBe(1)
+    })
+
+    it('the far lobe backwards, again and again, never makes a lap', () => {
+      const g = new DriftGame(t, SIZE, { countdown: 0 })
+      drive(g, -45, s1)
+      for (let loop = 0; loop < 3; loop++) drive(g, s2, s1)
+      expect(g.laps).toBe(0)
+    })
+
+    it('the line\'s lobe driven backwards does not count, whichever way the far lobe goes', () => {
+      for (const far of [
+        [s1, s2],
+        [s2, s1],
+      ]) {
+        const g = new DriftGame(t, SIZE, { countdown: 0 })
+        // Backwards from the start, round the line's lobe to the crossing, the far lobe, then backwards over the line.
+        drive(g, 30, -(L - s2))
+        drive(g, far[0], far[1])
+        drive(g, s1, -30)
+        drive(g, L - 30, s2)
+        drive(g, s1 + 10, -10)
+        expect(g.laps).toBe(0)
+      }
+    })
+  })
+
   it.each([2024, 13, 99, 5])('seed %i: the car hits the cushions, books and blocks where they are drawn', (seed) => {
     const t = generateTrack(seed)
     const size = { halfLength: 12, halfWidth: 8 }

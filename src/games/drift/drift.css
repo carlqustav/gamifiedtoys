@@ -503,6 +503,27 @@
   color: var(--dg-ink);
 }
 
+/* Buy, as in the builder: white, no outline, the store's green offset with a
+   hairline on the top and left. */
+.dg-buy {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  height: 46px;
+  border: 0;
+  border-radius: 14px;
+  background: #fff;
+  color: #000;
+  font-size: 17px;
+  font-weight: 700;
+  box-shadow:
+    0 0 0 1px var(--gt-store-green, #36b293),
+    2px 0 0 1px var(--gt-store-green, #36b293),
+    0 2px 0 1px var(--gt-store-green, #36b293);
+}
+
 .dg-actions {
   display: grid;
   gap: 8px;

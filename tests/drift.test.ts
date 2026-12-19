@@ -158,6 +158,10 @@ describe('living-room track', () => {
       expect(Math.abs(p[0])).toBeLessThan(t.room.w / 2 - HALF_WIDTH - EDGE_BAND)
       expect(Math.abs(p[1])).toBeLessThan(t.room.d / 2 - HALF_WIDTH - EDGE_BAND)
     }
+    // It stands upright, one lobe above the other on screen: an 8, not an ∞.
+    const xs = t.points.map((p) => p[0])
+    const ys = t.points.map((p) => p[1])
+    expect(Math.max(...ys) - Math.min(...ys)).toBeGreaterThan(1.3 * (Math.max(...xs) - Math.min(...xs)))
     // It is an 8: the centreline crosses itself exactly once, at the crossing, at a wide angle.
     const n = t.points.length
     const hits: [number, number][] = []

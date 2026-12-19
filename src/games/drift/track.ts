@@ -631,7 +631,8 @@ function floorArrows(track: Omit<Track, 'arrows' | 'props' | 'edges'>, r: () => 
     const { t } = pointAt(track as Track, s)
     return Math.atan2(t[1], t[0])
   }
-  for (let s = 150 + r() * 60; s < L - 120; s += 250 + r() * 70) {
+  let s = 150 + r() * 60
+  while (s < L - 120) {
     const { p, t } = pointAt(track as Track, s)
     let turn = heading(s + 230) - heading(s)
     turn = Math.atan2(Math.sin(turn), Math.cos(turn))
@@ -639,8 +640,12 @@ function floorArrows(track: Omit<Track, 'arrows' | 'props' | 'edges'>, r: () => 
     const side = (r() - 0.5) * 40
     const x = p[0] - t[1] * side
     const y = p[1] + t[0] * side
-    if (Math.hypot(x - track.crossing.x, y - track.crossing.y) < HALF_WIDTH + PAPER_W) continue
-    if (inOtherLane(track.points, track.cum, L, x, y, s, Math.hypot(PAPER_W, PAPER_D) / 2)) continue
+    // Where it can't lie (the crossing, the other lane), try a little further on.
+    if (Math.hypot(x - track.crossing.x, y - track.crossing.y) < HALF_WIDTH + PAPER_W || inOtherLane(track.points, track.cum, L, x, y, s, Math.hypot(PAPER_W, PAPER_D) / 2)) {
+      s += 50
+      continue
+    }
+    s += 250 + r() * 70
     out.push({ kind, x, y, rot: Math.atan2(t[1], t[0]) + (r() - 0.5) * 0.3, w: PAPER_W, d: PAPER_D, tint: r() })
   }
   return out
@@ -653,8 +658,10 @@ export function generateTrack(seed: number): Track {
     const eight = figureEight(r)
     const line = fillet(eight.verts, eight.maxTan, r)
     if (!line) continue
-    // Turn it a little, mirror it at random, and run it either way round.
-    const rot = (r() - 0.5) * 0.35
+    // Stand it upright, one lobe above the other, so it reads as an 8 (not
+    // an ∞) and fits a phone held upright; then turn it a little, mirror it
+    // at random, and run it either way round.
+    const rot = Math.PI / 2 + (r() - 0.5) * 0.35
     const flip = r() < 0.5 ? -1 : 1
     const cos = Math.cos(rot)
     const sin = Math.sin(rot)

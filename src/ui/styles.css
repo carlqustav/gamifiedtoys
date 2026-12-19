@@ -402,7 +402,10 @@ a:focus-visible,
 }
 
 /* Buy: outlined like the store's header buttons, with their green offset. Not wired yet. */
-.gt-buy {
+/* Outlined like the store's Back button: a thin black ring all round, with
+   the green offset on the right and bottom. (.gt-btn's later border: 0 would
+   drop the ring, leaving the top and left bare.) */
+.gt-btn.gt-buy {
   border: 1px solid #000;
   background: #fff;
   color: #000;

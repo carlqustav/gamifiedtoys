@@ -54,16 +54,21 @@ export class DriftHud {
   private readonly toasts: HTMLElement
   private readonly count: HTMLElement
   private readonly steer: HTMLElement
+  private readonly reset: HTMLButtonElement
   private card: HTMLElement | null = null
   private last = { time: '', score: '', lap: '', mult: '', pending: '', drifting: false }
 
-  constructor(host: HTMLElement, lang: Lang, onExit: () => void) {
+  constructor(host: HTMLElement, lang: Lang, onExit: () => void, onReset: () => void) {
     this.lang = lang
     const root = el('div', 'dg')
     this.root = root
 
     const top = el('div', 'dg-top', root)
-    iconButton('dg-btn dg-exit', 'close', this.say('exit'), top, 26).addEventListener('click', onExit)
+    const side = el('div', 'dg-side', top)
+    iconButton('dg-btn dg-exit', 'close', this.say('exit'), side, 26).addEventListener('click', onExit)
+    this.reset = iconButton('dg-btn dg-reset', 'restart', this.say('reset'), side, 26)
+    this.reset.hidden = true
+    this.reset.addEventListener('click', () => onReset())
     this.time = el('div', 'dg-time', top)
     this.time.setAttribute('role', 'timer')
     const sc = el('div', 'dg-score', top)
@@ -117,6 +122,7 @@ export class DriftHud {
 
   setPlaying(on: boolean): void {
     this.steer.hidden = !on
+    this.reset.hidden = !on
     this.root.classList.toggle('dg-playing', on)
     if (!on) {
       this.held.left = false
@@ -164,7 +170,7 @@ export class DriftHud {
     } else this.last.mult = ''
   }
 
-  toast(kind: 'bank' | 'crash' | 'lap', text: string, sub?: string): void {
+  toast(kind: 'bank' | 'crash' | 'lap' | 'reset', text: string, sub?: string): void {
     const t = el('div', `dg-toast dg-toast-${kind}`, this.toasts, text)
     if (sub) el('span', 'dg-toast-sub', t, sub)
     const drop = () => t.remove()
@@ -179,6 +185,10 @@ export class DriftHud {
 
   crash(lost: number): void {
     this.toast('crash', this.say('crash'), lost > 0 ? `−${this.points(lost)}` : undefined)
+  }
+
+  wasReset(lost: number): void {
+    this.toast('reset', this.say('resetDone'), lost > 0 ? `−${this.points(lost)}` : undefined)
   }
 
   lapDone(n: number): void {
@@ -216,7 +226,7 @@ export class DriftHud {
     card.setAttribute('aria-labelledby', h.id)
     el('p', 'dg-card-lead', card, this.say('intro'))
     const list = el('ul', 'dg-how', card)
-    for (const k of ['howSteer', 'howDrift', 'howBank', 'howTime'] as const) el('li', '', list, this.say(k))
+    for (const k of ['howSteer', 'howTrack', 'howDrift', 'howBank', 'howTime'] as const) el('li', '', list, this.say(k))
     const go = el('button', 'dg-cta', card, this.say('start'))
     go.type = 'button'
     go.addEventListener('click', onStart)

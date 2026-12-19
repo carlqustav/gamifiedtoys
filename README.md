@@ -7,7 +7,7 @@ The first product is the **MODU Dreamer set**: 7 foam blocks, 18 pegs, 4 swirly 
 ## What the guide does
 
 - **Catalog**: all 27 builds with rendered thumbnails, filters, ages, build time and step count.
-- **Builder**, one build at a time, as slides with a pagination bar at the bottom:
+- **Builder**, one build at a time, as slides: step pills along the bottom, and the previous and next step on the left and right edges of the screen:
   1. **Result** (★): the finished build on a turntable, with a description, the booklet tip, a safety note for swirly-wheel builds, **Start building**, and the build's mini game: **Living Room Drift** on Scooter Board and Long Ride (see below). Other builds show the button marked "soon".
   2. **Parts**: everything the build needs, laid out on a mat in front of it.
   3. **Steps 1…N**: parts fly from the mat and slide into their holes. The target holes glow orange and dashed guides show the insertion path.
@@ -20,15 +20,17 @@ The first product is the **MODU Dreamer set**: 7 foam blocks, 18 pegs, 4 swirly 
 
 The mini game of the two builds on swirly wheels, Scooter Board and Long Ride. The finished build drifts round a living room seen from above, in the guide's own 3D scene.
 
-- **The room** is new every round: a loop of straights and rounded bends, lined with cushions, book stacks and toy blocks, with a sofa, TV, shelf, armchairs, plants, a rug and a coffee table placed wherever they clear the track. It is all drawn from boxes, cylinders and canvas textures, so it adds no download.
-- **Driving**: the car drives itself. Steer with the ◀ ▶ buttons on screen, or the ← → keys (A and D work too). The buttons are arcade-style domes in the product's block colour (`--gt-block`), or the store theme's secondary teal `#51a1a1` (`--gt-secondary`) when there is none; pale colourways get a dark arrow. Holding a turn swings the tail out; the swirly wheels swivel into the slide and leave skid marks.
+- **The room** is new every round: a figure 8 of straights and rounded bends, crossing itself on a straight in the middle, lined with cushions, book stacks and toy blocks (none in the way at the crossing). Sheets of paper on the floor carry arrows drawn in crayon, as if by a child, pointing the way and into the bends ahead. The room is sized to the track, with a sofa, TV, shelf, armchairs, plants, a rug and a coffee table placed wherever they clear it. It is all drawn from boxes, cylinders and canvas textures, so it adds no download.
+- **The rider**: a gingerbread-cookie toddler sits on the build holding its handles (icing piped on, chocolate-chip eyes, gumdrop buttons). It leans into the turns, wobbles after a crash and cheers at each lap. Long Ride drives towards its handles' end, so the toddler faces the way it goes.
+- **Driving**: the car drives itself. Steer with the ◀ ▶ buttons on screen, or the ← → keys (A and D work too). The buttons are arcade-style domes in the product's block colour (`--gt-block`), or the store theme's secondary teal `#51a1a1` (`--gt-secondary`) when there is none; pale colourways get a dark arrow. Holding a turn swings the tail out; the swirly wheels swivel into the slide and leave skid marks. Stuck? The ↻ button under ×, or R, puts the car back in the middle of its lane; a drift in progress is lost, but it is not a crash.
 - **Scoring**:
   - A drift earns points as it goes, and the longer it lasts, the higher its multiplier (×1, plus 1 every 1.2 s, up to ×9).
   - Points are saved when the drift ends.
   - A crash (a real hit; brushing the cushions doesn't count) loses that drift's unsaved points. The round goes on.
   - Finishing a lap saves the points mid-drift; a drift still going carries on at once with its multiplier.
   - A round lasts one minute. When time runs out, the drift in progress is saved.
-- **End screen**: "Bed time!", "Food time!" or "Bath time!", with the score, the best drift, laps, crashes and the best score on this device. **Play again** builds a new room; **Back to the build** (or Esc) returns to the Result slide as it was.
+- **Laps** follow the car along its own lane through the crossing, so a lap is the whole 8, and turning off at the crossing earns nothing.
+- **End screen**: "Bed time!", "Food time!" or "Bath time!", with the score, the best drift, laps, crashes and the best score on this device. **Play again** builds a new room. Pressing Play while the build is still flying in finishes it at once; **Back to the build** (or Esc) returns to the Result slide as it was.
 
 ## Commands
 
@@ -93,7 +95,7 @@ src/engine/        framework-free three.js engine, toy-agnostic
   holes.ts         real holes: openings cut out in the block's material, lined in the block's colour
   thumbnails.ts    catalog thumbnails and part icons
   minigame.ts      contract for minigames: they run in this same 3D world and put it back when they stop
-src/games/drift/   Living Room Drift: track and room generator, car physics, scoring and the round
+src/games/drift/   Living Room Drift: figure-8 track and room generator, gingerbread rider, car physics, scoring and the round
                    (plain TypeScript), the room's meshes, the HUD, and the Minigame that ties them
                    to the viewer
 src/icons.ts       UI icons: Material Symbols Rounded, like the store's own (see below)

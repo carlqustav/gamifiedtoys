@@ -7,7 +7,7 @@ import type { VisualFactory } from '../engine/visuals'
 import { tr } from './i18n'
 import { Icon } from './Icon'
 import { builtSteps, FINISHED, PARTS, slideOfStep, stepOfSlide } from './slides'
-import { StepBar } from './StepBar'
+import { SideNav, StepBar } from './StepBar'
 import { StepCard } from './StepCard'
 
 interface Engine {
@@ -68,6 +68,10 @@ export function BuilderView(props: BuilderViewProps) {
     const hud = hudRef.current
     if (!playing || !game || !e || !hud) return
     playingRef.current = true
+    // Play can be pressed while parts are still flying in: finish the build
+    // at once and put the tray away, so the game gets the whole vehicle.
+    e.player.snap(build.steps.length)
+    e.assembly.sync(e.player, { hints: false, mat: false })
     const g = game.create()
     g.start({ viewer: e.viewer, assembly: e.assembly, build, lang, hud, exit: () => setPlaying(false) })
     ;(window as unknown as { __toyGuide?: Record<string, unknown> }).__toyGuide!.game = g
@@ -231,6 +235,7 @@ export function BuilderView(props: BuilderViewProps) {
         <button type="button" className="gt-icon-btn gt-reset" onClick={resetView} title={tr(lang, 'resetView')} aria-label={tr(lang, 'resetView')}>
           <Icon name="centerFocus" size={24} />
         </button>
+        <SideNav lang={lang} count={N} slide={slide} onGo={go} />
         <div className="gt-game-hud" ref={hudRef} />
       </div>
       <StepCard

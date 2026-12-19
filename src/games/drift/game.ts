@@ -3,7 +3,7 @@
 // (DriftMinigame) feeds it time and steering and draws what it reports.
 import { type Car, type CarParams, slipAngle, speedOf, stepCar, SWIRLY } from './physics'
 import { DriftScore, type ScoreEvent } from './score'
-import { locate, pointAt, type Track } from './track'
+import { locate, locateNear, pointAt, type Track, type TrackPos } from './track'
 
 export const ROUND_SECONDS = 60
 export const COUNTDOWN_SECONDS = 3
@@ -23,6 +23,7 @@ export type GameEvent =
   | { readonly type: 'go' }
   | { readonly type: 'crash'; readonly lost: number; readonly x: number; readonly y: number }
   | { readonly type: 'lap'; readonly lap: number }
+  | { readonly type: 'reset'; readonly lost: number }
   | { readonly type: 'over' }
 
 export interface CarSize {
@@ -56,6 +57,7 @@ export class DriftGame {
   progress: number
   /** Smoothed steering actually applied, -1..1. */
   steer = 0
+  /** Arc length of the car's place on the track, followed lane by lane through the crossing. */
   private lastS: number
   private cooldown = 0
   private acc = 0
@@ -85,6 +87,36 @@ export class DriftGame {
 
   get speed(): number {
     return speedOf(this.car)
+  }
+
+  /** Arc length of the car's place on the track (0 at the start line). */
+  get s(): number {
+    return this.lastS
+  }
+
+  /** Where the car is on its own lane: at the crossing, not the other one. */
+  where(x = this.car.x, y = this.car.y): TrackPos {
+    return locateNear(this.track, x, y, this.lastS)
+  }
+
+  /**
+   * Stuck? Put the car back in the middle of its lane, where it is, facing
+   * the race and standing still; it speeds up again by itself. A drift in
+   * progress is lost, as in a crash, but it doesn't count as one.
+   */
+  reset(): GameEvent[] {
+    if (this.phase !== 'running') return []
+    const { p, t } = pointAt(this.track, this.lastS)
+    const c = this.car
+    c.x = p[0]
+    c.y = p[1]
+    c.heading = Math.atan2(t[1], t[0])
+    c.vx = 0
+    c.vy = 0
+    this.steer = 0
+    this.cooldown = CRASH_COOLDOWN
+    const lost = this.score.crash()
+    return [{ type: 'reset', lost: lost?.points ?? 0 }]
   }
 
   /** Advance by dt seconds with steering input -1 (right) .. 1 (left). */
@@ -130,12 +162,19 @@ export class DriftGame {
     }
 
     // Laps: unwrap arc length; a lap is a whole track length of forward progress.
-    const here = locate(this.track, this.car.x, this.car.y).s
+    // Follow the car along its own lane; if it has left it (turned off at
+    // the crossing), pick it up wherever it is now without counting the jump.
     const L = this.track.length
-    let ds = here - this.lastS
-    if (ds > L / 2) ds -= L
-    else if (ds < -L / 2) ds += L
-    this.lastS = here
+    let at = this.where()
+    let ds = 0
+    if (Math.abs(at.d) > this.track.halfWidth + 30) {
+      at = locate(this.track, this.car.x, this.car.y)
+    } else {
+      ds = at.s - this.lastS
+      if (ds > L / 2) ds -= L
+      else if (ds < -L / 2) ds += L
+    }
+    this.lastS = at.s
     this.progress += ds
 
     if (!running) return
@@ -210,7 +249,7 @@ export class DriftGame {
     c.vx *= 0.45
     c.vy *= 0.45
     // Turn the nose back towards the race direction.
-    const at = locate(this.track, c.x, c.y)
+    const at = this.where()
     const want = Math.atan2(at.t[1], at.t[0])
     let da = want - c.heading
     da = Math.atan2(Math.sin(da), Math.cos(da))

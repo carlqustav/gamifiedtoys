@@ -256,13 +256,12 @@ const PILOT = `(() => {
   function tick() {
     const mg = w.__toyGuide && w.__toyGuide.game;
     if (!mg) return;
-    const g = mg.game, P = g.track.points, n = P.length;
-    let bi = 0, bd = Infinity;
-    for (let i = 0; i < n; i++) {
-      const d = (P[i][0] - g.car.x) ** 2 + (P[i][1] - g.car.y) ** 2;
-      if (d < bd) { bd = d; bi = i; }
-    }
-    const T = P[(bi + 26) % n];
+    // Aim a little way ahead along the car's own lane (g.s follows it through the crossing).
+    const g = mg.game, P = g.track.points, C = g.track.cum, n = P.length, L = g.track.length;
+    const ahead = (g.s + 150) % L;
+    let bi = 0;
+    while (bi + 1 < n && C[bi + 1] <= ahead) bi++;
+    const T = P[bi];
     const want = Math.atan2(T[1] - g.car.y, T[0] - g.car.x);
     const dir = Math.hypot(g.car.vx, g.car.vy) > 30 ? Math.atan2(g.car.vy, g.car.vx) : g.car.heading;
     const e = Math.atan2(Math.sin(want - dir), Math.cos(want - dir));
@@ -291,12 +290,18 @@ for (const [id, lang, viewport] of [
         timeLeft: g?.timeLeft as number,
         multiplier: g?.score.multiplier as number,
         score: g?.score.banked as number,
+        pending: g?.score.pending as number,
         seed: g?.track.seed as number,
         fov: t.viewer.camera.fov as number,
         root: t.assembly.root.position.toArray() as number[],
         floor: t.viewer.scene.getObjectByName('floor').visible as boolean,
         fog: !!t.viewer.scene.fog,
         hud: document.querySelector('.gt-game-hud')!.childElementCount,
+        speed: g ? Math.hypot(g.car.vx, g.car.vy) : 0,
+        rider: !!t.assembly.root.getObjectByName('drift-rider'),
+        arrows: t.viewer.scene.children.reduce((n: number, o: any) => n + (o.name === 'drift-room' ? o.children.filter((c: any) => c.name === 'drift-arrow').length : 0), 0),
+        mat: t.assembly.root.getObjectByName('tray-mat')?.visible ?? false,
+        built: Array.from({ length: t.build.steps.length }, (_, i) => t.player.stepProgress(i + 1)).every((p: number) => p === 1),
       }
     })
   await page.addInitScript(SEEDED_RANDOM)
@@ -305,7 +310,16 @@ for (const [id, lang, viewport] of [
   const name = (n: string) => `game-${id}-${n}`
   await shot(page, name('1-result'))
 
+  // Play pressed while the parts are still flying back in from the tray:
+  // the game gets the whole build, and no tray.
+  await page.click('[data-pill="1"]')
+  await page.waitForTimeout(400)
+  await page.click('[data-pill="0"]')
+  await page.waitForTimeout(150)
   await page.click('.gt-btn-play')
+  const early = await state()
+  check(early.built && !early.mat, `Play during the build animation left it unfinished: ${JSON.stringify(early)}`)
+  check(early.rider && early.arrows > 0, 'no rider on the build or no arrow papers on the floor')
   await page.waitForSelector('.dg-intro')
   await page.waitForTimeout(300)
   await shot(page, name('2-intro'))
@@ -331,7 +345,14 @@ for (const [id, lang, viewport] of [
   await page.waitForTimeout(5000)
   await shot(page, name('4-later'))
   const mid = await state()
-  check(mid.score > 0, 'no points banked after ~10 s of driving')
+  // Points banked, or a long drift still running with points on it.
+  check(mid.score > 0 || mid.pending > 0, 'no points after ~10 s of driving')
+
+  // The reset button puts the car back in its lane, standing still.
+  await page.click('.dg-reset')
+  const reset = await state()
+  check(reset.speed < 80 && (await page.locator('.dg-toast-reset').count()) > 0, 'the reset button did not put the car back')
+  await page.waitForTimeout(1500)
 
   // Skip to the end of the minute.
   await page.evaluate(() => ((window as any).__toyGuide.game.game.timeLeft = 1))
@@ -352,7 +373,7 @@ for (const [id, lang, viewport] of [
   await page.waitForSelector('.gt-card-finished')
   await page.waitForTimeout(300)
   const after = await state()
-  check(!after.playing && after.fov === 32 && after.root.every((v) => v === 0) && after.floor && after.fog && after.hud === 0, `the guide was not restored: ${JSON.stringify(after)}`)
+  check(!after.playing && !after.rider && after.fov === 32 && after.root.every((v) => v === 0) && after.floor && after.fog && after.hud === 0, `the guide was not restored: ${JSON.stringify(after)}`)
   check(new URL(page.url()).searchParams.get('build') === id, 'Esc left the build instead of the game')
   await shot(page, name('6-back'))
   await sheet(`sheet-game-${id}`, ['1-result', '2-intro', '3-drift', '4-later', '5-end', '6-back'].map(name), 3)

@@ -361,7 +361,8 @@ a:focus-visible,
 
 .gt-playing .gt-card,
 .gt-playing .gt-stepbar,
-.gt-playing .gt-reset {
+.gt-playing .gt-reset,
+.gt-playing .gt-side {
   display: none;
 }
 
@@ -566,9 +567,43 @@ a:focus-visible,
   cursor: default;
 }
 
-.gt-next {
+/* Previous and next step: on the left and right edges of the 3D view. */
+.gt-side {
+  position: absolute;
+  top: 50%;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--gt-surface);
+  box-shadow: var(--gt-shadow);
+  color: var(--gt-ink);
+  transform: translateY(-50%);
+  transition: opacity 0.2s ease;
+}
+
+.gt-side-prev {
+  left: max(10px, env(safe-area-inset-left));
+}
+
+.gt-side-next {
+  right: max(10px, env(safe-area-inset-right));
   background: var(--gt-primary);
   color: var(--gt-primary-ink);
+}
+
+.gt-side:disabled {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.gt-side svg {
+  width: 26px;
+  height: 26px;
 }
 
 .gt-auto.is-on {
@@ -667,9 +702,23 @@ a:focus-visible,
 
 /* Wide screens: step card beside the 3D view. */
 @media (min-width: 900px) and (min-aspect-ratio: 5/4) {
+  /* A gutter right of the card for the next-step button. */
   .gt-builder {
-    grid-template-columns: minmax(0, 1fr) 380px;
+    grid-template-columns: minmax(0, 1fr) 380px 76px;
     grid-template-rows: minmax(0, 1fr) auto;
+  }
+
+  /* Previous and next step on the window's own edges. */
+  .gt-side {
+    position: fixed;
+  }
+
+  .gt-side-prev {
+    left: max(16px, env(safe-area-inset-left));
+  }
+
+  .gt-side-next {
+    right: max(12px, env(safe-area-inset-right));
   }
 
   .gt-stage {
@@ -683,7 +732,7 @@ a:focus-visible,
     align-self: start;
     height: auto;
     max-height: calc(100% - 12px);
-    margin: 4px 16px 0 0;
+    margin: 4px 0 0 0;
     padding: 18px 20px;
   }
 

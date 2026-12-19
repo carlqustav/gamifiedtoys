@@ -31,7 +31,7 @@ import {
   type Texture,
 } from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
-import { pointAt, rng, type EdgeItem, type Prop, type Track } from './track'
+import { pointAt, rng, type EdgeItem, type FloorArrow, type Prop, type Track } from './track'
 
 const WALL_H = 46
 const WALL_T = 12
@@ -141,6 +141,109 @@ function checkers(): CanvasTexture {
   return texture(c)
 }
 
+const PAPER = ['#fbf8f0', '#fff6c9', '#fde0e4', '#dcecf7', '#fbf8f0']
+const CRAYON = ['#e2453a', '#2f6fd0', '#2f9a4a', '#f08a1c', '#8a4fc2']
+
+/**
+ * A sheet of paper with an arrow on it, drawn the way a child draws with a
+ * crayon: a wobbly shaft gone over a few times, and a head of two strokes.
+ * The arrow runs along the canvas's +x; canvas top is the left of the race.
+ */
+function arrowPaper(a: FloorArrow, seed: number): CanvasTexture {
+  const r = rng(seed)
+  const W = 256
+  const H = Math.round((W * a.d) / a.w)
+  const [c, g] = canvas(W, H)
+  g.fillStyle = pick(PAPER, a.tint)
+  g.fillRect(0, 0, W, H)
+  // A soft fold line and a darker edge, so it reads as paper.
+  g.fillStyle = 'rgba(120, 100, 70, 0.06)'
+  g.fillRect(W / 2 - 1, 0, 2, H)
+  g.strokeStyle = 'rgba(120, 100, 70, 0.25)'
+  g.lineWidth = 2
+  g.strokeRect(1, 1, W - 2, H - 2)
+
+  const ink = pick(CRAYON, (a.tint * 7.31) % 1)
+  // The shaft as a list of points.
+  const pts: [number, number][] = []
+  const cy = H / 2
+  const bend = a.kind === 'left' ? -1 : a.kind === 'right' ? 1 : 0
+  for (let i = 0; i <= 24; i++) {
+    const u = i / 24
+    const x = 34 + u * (W - 80)
+    // A turning arrow curves up (left) or down (right) towards its tip.
+    const y = cy + bend * Math.pow(u, 2.2) * H * 0.34 + Math.sin(u * 9 + r() * 2) * 2.5
+    pts.push([x, y])
+  }
+  const tip = pts[pts.length - 1]
+  const prev = pts[pts.length - 4]
+  const dir = Math.atan2(tip[1] - prev[1], tip[0] - prev[0])
+  const head = (side: number): [number, number] => {
+    const ang = dir + Math.PI + side * (0.62 + r() * 0.15)
+    const len = 34 + r() * 8
+    return [tip[0] + Math.cos(ang) * len, tip[1] + Math.sin(ang) * len]
+  }
+  const h1 = head(1)
+  const h2 = head(-1)
+  g.lineCap = 'round'
+  g.lineJoin = 'round'
+  g.strokeStyle = ink
+  // Several light passes, each a little off: crayon, not marker.
+  for (let pass = 0; pass < 4; pass++) {
+    g.globalAlpha = 0.45
+    g.lineWidth = 9 + r() * 4
+    const j = () => (r() - 0.5) * 4
+    g.beginPath()
+    pts.forEach(([x, y], i) => (i ? g.lineTo(x + j(), y + j()) : g.moveTo(x + j(), y + j())))
+    g.stroke()
+    g.beginPath()
+    g.moveTo(h1[0] + j(), h1[1] + j())
+    g.lineTo(tip[0] + j(), tip[1] + j())
+    g.lineTo(h2[0] + j(), h2[1] + j())
+    g.stroke()
+  }
+  // Waxy grain: specks of paper showing through the strokes.
+  g.globalAlpha = 1
+  g.globalCompositeOperation = 'destination-out'
+  for (let i = 0; i < 260; i++) {
+    g.fillStyle = 'rgba(0, 0, 0, 0.5)'
+    g.fillRect(r() * W, r() * H, 1 + r() * 2, 1)
+  }
+  g.globalCompositeOperation = 'destination-over'
+  g.fillStyle = pick(PAPER, a.tint)
+  g.fillRect(0, 0, W, H)
+  g.globalCompositeOperation = 'source-over'
+  // Sometimes a little sun or a heart in a corner.
+  const doodle = r()
+  if (doodle < 0.45) {
+    const x = r() < 0.5 ? 26 : W - 26
+    const y = r() < 0.5 ? 22 : H - 22
+    g.strokeStyle = pick(CRAYON, (a.tint * 3.7 + 0.5) % 1)
+    g.globalAlpha = 0.6
+    g.lineWidth = 3
+    if (doodle < 0.25) {
+      g.beginPath()
+      g.arc(x, y, 8, 0, Math.PI * 2)
+      g.stroke()
+      for (let k = 0; k < 8; k++) {
+        const ang = (k / 8) * Math.PI * 2
+        g.beginPath()
+        g.moveTo(x + Math.cos(ang) * 11, y + Math.sin(ang) * 11)
+        g.lineTo(x + Math.cos(ang) * 16, y + Math.sin(ang) * 16)
+        g.stroke()
+      }
+    } else {
+      g.beginPath()
+      g.moveTo(x, y + 8)
+      g.bezierCurveTo(x - 14, y - 2, x - 7, y - 12, x, y - 4)
+      g.bezierCurveTo(x + 7, y - 12, x + 14, y - 2, x, y + 8)
+      g.stroke()
+    }
+    g.globalAlpha = 1
+  }
+  return texture(c)
+}
+
 /** Owns the room's meshes, materials and textures. */
 export class Room {
   readonly group = new Group()
@@ -158,6 +261,7 @@ export class Room {
     this.walls()
     for (const p of track.props) this.prop(p)
     this.edges(track.edges)
+    this.arrows(track.arrows)
     this.startLine()
     this.skids = this.skidMarks()
   }
@@ -398,6 +502,22 @@ export class Room {
       mesh.name = `drift-edge-${kind}`
       this.group.add(mesh)
     }
+  }
+
+  /** The kids' arrow drawings, flat on the floor; the car drives over them. */
+  private arrows(list: readonly FloorArrow[]): void {
+    list.forEach((a, i) => {
+      const tex = arrowPaper(a, this.track.seed * 31 + i)
+      this.textures.push(tex)
+      const mat = new MeshStandardMaterial({ map: tex, roughness: 0.92, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 })
+      this.materials.set(`arrow:${i}`, mat)
+      const m = new Mesh(new PlaneGeometry(a.w, a.d).rotateX(-Math.PI / 2), mat)
+      m.position.set(a.x, 0.3, -a.y)
+      m.rotation.y = a.rot
+      m.receiveShadow = true
+      m.name = 'drift-arrow'
+      this.group.add(m)
+    })
   }
 
   private startLine(): void {

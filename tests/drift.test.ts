@@ -12,7 +12,6 @@ import {
   minGap,
   minRadius,
   pointAt,
-  ROOM,
   type Track,
 } from '../src/games/drift/track'
 
@@ -21,8 +20,8 @@ const DT = 1 / 60
 
 /** Steers towards a point a little way ahead on the centreline. */
 function autopilot(g: DriftGame, ahead = 110, gain = 2.2): number {
-  const at = locate(g.track, g.car.x, g.car.y)
-  const { p } = pointAt(g.track, at.s + ahead)
+  // Follow the car's own lane: at the crossing the nearest point may be on the other one.
+  const { p } = pointAt(g.track, g.s + ahead)
   const want = Math.atan2(p[1] - g.car.y, p[0] - g.car.x)
   // Aim along the velocity as well as the nose, so a slide is caught.
   const v = Math.atan2(g.car.vy, g.car.vx)
@@ -150,14 +149,33 @@ describe('living-room track', () => {
     expect(tracks[0].points[10]).not.toEqual(tracks[1].points[10])
   })
 
-  it.each(tracks.map((t) => [t.seed, t] as const))('seed %i: a valid loop inside the room', (_, t: Track) => {
+  it.each(tracks.map((t) => [t.seed, t] as const))('seed %i: a valid figure 8 inside the room', (_, t: Track) => {
     expect(t.points.length).toBeGreaterThan(100)
     expect(minRadius(t.points)).toBeGreaterThan(HALF_WIDTH + EDGE_BAND)
-    expect(minGap(t.points, t.cum, t.length)).toBeGreaterThan(2 * (HALF_WIDTH + EDGE_BAND))
+    // Apart from the crossing, no two stretches come close enough for their edges to touch.
+    expect(minGap(t.points, t.cum, t.length, t.crossing)).toBeGreaterThan(2 * (HALF_WIDTH + EDGE_BAND))
     for (const p of t.points) {
-      expect(Math.abs(p[0])).toBeLessThan(ROOM.w / 2 - HALF_WIDTH - EDGE_BAND)
-      expect(Math.abs(p[1])).toBeLessThan(ROOM.d / 2 - HALF_WIDTH - EDGE_BAND)
+      expect(Math.abs(p[0])).toBeLessThan(t.room.w / 2 - HALF_WIDTH - EDGE_BAND)
+      expect(Math.abs(p[1])).toBeLessThan(t.room.d / 2 - HALF_WIDTH - EDGE_BAND)
     }
+    // It is an 8: the centreline crosses itself exactly once, at the crossing, at a wide angle.
+    const n = t.points.length
+    const hits: [number, number][] = []
+    for (let i = 0; i < n; i++)
+      for (let j = i + 2; j < n; j++) {
+        if (i === 0 && j === n - 1) continue
+        const [a, b, c, d] = [t.points[i], t.points[(i + 1) % n], t.points[j], t.points[(j + 1) % n]]
+        const den = (b[0] - a[0]) * (d[1] - c[1]) - (b[1] - a[1]) * (d[0] - c[0])
+        if (Math.abs(den) < 1e-9) continue
+        const u = ((c[0] - a[0]) * (d[1] - c[1]) - (c[1] - a[1]) * (d[0] - c[0])) / den
+        const v = ((c[0] - a[0]) * (b[1] - a[1]) - (c[1] - a[1]) * (b[0] - a[0])) / den
+        if (u >= 0 && u < 1 && v >= 0 && v < 1) hits.push([a[0] + u * (b[0] - a[0]), a[1] + u * (b[1] - a[1])])
+      }
+    expect(hits).toHaveLength(1)
+    expect(Math.hypot(hits[0][0] - t.crossing.x, hits[0][1] - t.crossing.y)).toBeLessThan(5)
+    expect(t.crossing.angle).toBeGreaterThan(1.2)
+    // The start line is well away from the crossing.
+    expect(Math.hypot(t.points[0][0] - t.crossing.x, t.points[0][1] - t.crossing.y)).toBeGreaterThan(t.crossing.r)
     // Closed: the last point is a normal step away from the first.
     const a = t.points[t.points.length - 1]
     const b = t.points[0]
@@ -179,8 +197,8 @@ describe('living-room track', () => {
         const x = p.x + u * p.w * c - v * p.d * s
         const y = p.y + u * p.w * s + v * p.d * c
         expect(clearance(t.points, x, y)).toBeGreaterThan(HALF_WIDTH)
-        expect(Math.abs(x)).toBeLessThanOrEqual(ROOM.w / 2)
-        expect(Math.abs(y)).toBeLessThanOrEqual(ROOM.d / 2)
+        expect(Math.abs(x)).toBeLessThanOrEqual(t.room.w / 2)
+        expect(Math.abs(y)).toBeLessThanOrEqual(t.room.d / 2)
       }
     }
     const solid = t.props.filter((p) => p.kind !== 'rug')
@@ -188,6 +206,20 @@ describe('living-room track', () => {
       for (let j = i + 1; j < solid.length; j++) expect(boxesOverlap(solid[i], solid[j])).toBe(false)
     expect(t.edges.length).toBeGreaterThan(40)
     for (const e of t.edges) expect(clearance(t.points, e.x, e.y)).toBeGreaterThan(HALF_WIDTH + 2)
+  })
+
+  it.each(tracks.map((t) => [t.seed, t] as const))('seed %i: arrow papers lie on the track, pointing the way of the race', (_, t: Track) => {
+    expect(t.arrows.length).toBeGreaterThanOrEqual(5)
+    for (const a of t.arrows) {
+      const at = locate(t, a.x, a.y)
+      expect(Math.abs(at.d)).toBeLessThan(HALF_WIDTH - a.d / 2)
+      // Roughly along the race direction (a little askew, as if dropped).
+      const off = Math.atan2(Math.sin(a.rot - Math.atan2(at.t[1], at.t[0])), Math.cos(a.rot - Math.atan2(at.t[1], at.t[0])))
+      expect(Math.abs(off)).toBeLessThan(0.25)
+      // Not on the shared floor where the lanes cross.
+      expect(Math.hypot(a.x - t.crossing.x, a.y - t.crossing.y)).toBeGreaterThan(HALF_WIDTH + a.w / 2)
+    }
+    expect(new Set(t.arrows.map((a) => a.kind)).size).toBeGreaterThan(1)
   })
 })
 
@@ -224,7 +256,7 @@ describe('a round', () => {
           return keys ? (Math.abs(s) < 0.12 ? 0 : Math.sign(s)) : s
         })
         expect(g.crashes).toBe(0)
-        expect(g.laps).toBeGreaterThanOrEqual(7)
+        expect(g.laps).toBeGreaterThanOrEqual(4)
         expect(evs.filter((e) => e.type === 'lap')).toHaveLength(g.laps)
         expect(g.score.banked).toBeGreaterThan(1000)
       }
@@ -241,15 +273,14 @@ describe('a round', () => {
     expect(crash).toBeDefined()
     expect(g.score.pending).toBe(0)
     // The car stays inside the corridor.
-    const at = locate(track, g.car.x, g.car.y)
+    const at = g.where()
     expect(Math.abs(at.d)).toBeLessThan(HALF_WIDTH)
   })
 
   it('a glancing touch slides along the cushions without a crash', () => {
     const g = new DriftGame(track, SIZE, { countdown: 0 })
-    run(g, 1.5, () => 0)
-    // Put the car against the left edge, moving along the track and drifting slightly into it.
-    const { p, t } = pointAt(track, 300)
+    // Put the car against the left edge of the start straight, moving along the track and drifting slightly into it.
+    const { p, t } = pointAt(track, 80)
     const n = [-t[1], t[0]]
     g.car.x = p[0] + n[0] * (HALF_WIDTH - SIZE.halfWidth - 1)
     g.car.y = p[1] + n[1] * (HALF_WIDTH - SIZE.halfWidth - 1)
@@ -273,6 +304,56 @@ describe('a round', () => {
       g.update(1 / 120, 0)
     }
     expect(g.laps).toBe(0)
+  })
+
+  it('driving through the crossing follows the lane: one lap is one whole figure 8', () => {
+    const g = new DriftGame(track, SIZE, { countdown: 0 })
+    let crossings = 0
+    let inside = false
+    let prev = g.progress
+    for (let t = 0; t < 60 && g.laps < 2; t += DT) {
+      g.update(DT, autopilot(g, 150, 1.2))
+      const c = Math.hypot(g.car.x - track.crossing.x, g.car.y - track.crossing.y) < 40
+      if (c && !inside) crossings++
+      inside = c
+      // Progress never jumps to the other lane: a frame's worth of driving at most.
+      expect(Math.abs(g.progress - prev)).toBeLessThan(10)
+      prev = g.progress
+    }
+    expect(g.laps).toBe(2)
+    // Two passes through the middle per lap.
+    expect(crossings).toBeGreaterThanOrEqual(3)
+    expect(crossings).toBeLessThanOrEqual(5)
+  })
+
+  it('a stuck car can be put back on its lane; the drift in progress is lost, not counted as a crash', () => {
+    const g = new DriftGame(track, SIZE, { countdown: 0 })
+    run(g, 3, (x) => autopilot(x))
+    const s = g.s
+    // Wedge it sideways against the edge.
+    const { p, t } = pointAt(track, s)
+    g.car.x = p[0] - t[1] * (HALF_WIDTH - 20)
+    g.car.y = p[1] + t[0] * (HALF_WIDTH - 20)
+    g.car.heading += 1.4
+    g.score.update(DT, 0.5, 200, 200)
+    g.score.update(0.5, 0.5, 200, 200)
+    expect(g.score.pending).toBeGreaterThan(0)
+    const evs = g.reset()
+    expect(evs).toHaveLength(1)
+    expect(evs[0]).toMatchObject({ type: 'reset' })
+    expect((evs[0] as { lost: number }).lost).toBeGreaterThan(0)
+    expect(g.score.pending).toBe(0)
+    expect(g.crashes).toBe(0)
+    const at = g.where()
+    expect(Math.abs(at.d)).toBeLessThan(1)
+    expect(Math.abs(at.s - s)).toBeLessThan(1)
+    expect(g.speed).toBe(0)
+    // And it drives on by itself.
+    run(g, 2, (x) => autopilot(x))
+    expect(g.speed).toBeGreaterThan(150)
+    expect(g.crashes).toBe(0)
+    // Not before the start.
+    expect(new DriftGame(track, SIZE).reset()).toEqual([])
   })
 
   it('a lap finished mid-drift banks it and the drift keeps its multiplier', () => {

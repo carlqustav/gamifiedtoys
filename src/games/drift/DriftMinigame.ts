@@ -3,10 +3,11 @@
 // viewer (see engine/minigame.ts): it hides the studio floor, takes over the
 // camera, moves the assembled build as the car, and puts all of that back
 // when it stops.
-import { Quaternion, Vector3, type Fog, type Object3D } from 'three'
+import { Mesh, Quaternion, Raycaster, Vector3, type Fog, type Object3D } from 'three'
 import type { Minigame, MinigameContext, MinigameDef } from '../../engine/minigame'
 import { DriftGame, type GameEvent } from './game'
 import { DriftHud } from './hud'
+import { Rider, type RiderSeat } from './rider'
 import { Room } from './room'
 import { DRIFT_SLIP, DRIFT_SPEED } from './score'
 import { DRIFT_TEXT } from './text'
@@ -17,6 +18,8 @@ export interface DriftOptions {
   readonly casterTypes?: readonly string[]
   /** The build's front is towards +x (1, default) or -x (-1). */
   readonly forward?: 1 | -1
+  /** Where the gingerbread toddler sits and holds on (build-local cm). */
+  readonly rider?: RiderSeat
 }
 
 export function driftMinigame(build: string, opts: DriftOptions = {}): MinigameDef {
@@ -55,6 +58,7 @@ class DriftMinigame implements Minigame {
   private saved: Saved | null = null
   private hud: DriftHud | null = null
   private room: Room | null = null
+  private rider: Rider | null = null
   private game: DriftGame | null = null
   private stage: Stage = 'intro'
   private unhook: (() => void) | null = null
@@ -124,7 +128,14 @@ class DriftMinigame implements Minigame {
     const b = assembly.buildBounds
     this.centre.set((b.min[0] + b.max[0]) / 2, 0, (b.min[2] + b.max[2]) / 2)
 
-    this.hud = new DriftHud(ctx.hud, ctx.lang, () => ctx.exit())
+    if (this.opts.rider) this.seatRider(this.opts.rider)
+
+    this.hud = new DriftHud(
+      ctx.hud,
+      ctx.lang,
+      () => ctx.exit(),
+      () => this.resetCar(),
+    )
     window.addEventListener('keydown', this.onKeyDown, true)
     window.addEventListener('keyup', this.onKeyUp, true)
     window.addEventListener('blur', this.onBlur)
@@ -145,6 +156,7 @@ class DriftMinigame implements Minigame {
     window.removeEventListener('blur', this.onBlur)
     this.hud?.dispose()
     this.room?.dispose()
+    this.rider?.dispose()
     const { viewer, assembly } = ctx
     for (const o of s.hidden) o.visible = true
     viewer.scene.fog = s.fog
@@ -176,8 +188,38 @@ class DriftMinigame implements Minigame {
     this.saved = null
     this.hud = null
     this.room = null
+    this.rider = null
     this.game = null
     this.unhook = null
+  }
+
+  /**
+   * Sit the gingerbread toddler on the build, facing the way it drives. The
+   * seat height is found by looking straight down onto the build.
+   */
+  private seatRider(seat: RiderSeat): void {
+    const root = this.ctx!.assembly.root
+    const [sx, a, b] = seat.seat
+    const sz = b ?? a
+    let sy = b === undefined ? NaN : a
+    if (Number.isNaN(sy)) {
+      root.updateMatrixWorld(true)
+      const from = root.localToWorld(new Vector3(sx, 500, sz))
+      const down = new Vector3(0, -1, 0).applyQuaternion(root.getWorldQuaternion(new Quaternion()))
+      const shown = (o: Object3D | null): boolean => !o || (o.visible && shown(o.parent))
+      const hit = new Raycaster(from, down).intersectObject(root, true).find((h) => (h.object as Mesh).isMesh && shown(h.object))
+      sy = hit ? root.worldToLocal(hit.point.clone()).y : 0
+    }
+    const face = this.opts.forward === -1 ? Math.PI : 0
+    const turn = new Quaternion().setFromAxisAngle(UP, face)
+    const back = turn.clone().invert()
+    const origin = new Vector3(sx, sy, sz)
+    const hands = seat.hands.map((h) => new Vector3(h[0], h[1], h[2]).sub(origin).applyQuaternion(back))
+    const rider = new Rider(hands)
+    rider.group.position.copy(origin)
+    rider.group.quaternion.copy(turn)
+    root.add(rider.group)
+    this.rider = rider
   }
 
   /** A fresh room and car on the start line; the round waits for play(). */
@@ -222,6 +264,8 @@ class DriftMinigame implements Minigame {
     else if (k === 'ArrowRight' || k === 'd' || k === 'D') this.keys.right = down
     else if (k === 'Escape') {
       if (down) this.ctx?.exit()
+    } else if (k === 'r' || k === 'R') {
+      if (down && !e.repeat) this.resetCar()
     } else if (k === 'ArrowUp' || k === 'ArrowDown' || k === ' ') {
       // Don't let the page or the guide react underneath; space still presses focused buttons.
       if (k !== ' ') e.preventDefault()
@@ -231,7 +275,15 @@ class DriftMinigame implements Minigame {
     e.preventDefault()
     e.stopPropagation()
     // An arrow key on the intro card starts the round.
-    if (down && this.stage === 'intro' && k !== 'Escape') this.play()
+    if (down && this.stage === 'intro' && (k.startsWith('Arrow') || k === 'a' || k === 'A' || k === 'd' || k === 'D')) this.play()
+    this.ctx?.viewer.invalidate()
+  }
+
+  /** Stuck: back to the middle of the lane, facing the race. */
+  private resetCar(): void {
+    if (this.stage !== 'playing' || !this.game) return
+    for (const e of this.game.reset()) this.onEvent(e)
+    for (const c of this.casters) c.mark = null
     this.ctx?.viewer.invalidate()
   }
 
@@ -253,6 +305,7 @@ class DriftMinigame implements Minigame {
       }
     }
     this.placeCar(dt)
+    this.rider?.update(dt, game.steer, game.speed)
     const settling = this.follow(dt, false)
     hud.update(this.hudState())
     return this.stage === 'playing' || this.stage === 'ending' || settling
@@ -284,11 +337,17 @@ class DriftMinigame implements Minigame {
         break
       case 'crash':
         hud.crash(e.lost)
+        this.rider?.crashed()
         break
       case 'lap':
         hud.lapDone(e.lap)
+        this.rider?.cheered()
+        break
+      case 'reset':
+        hud.wasReset(e.lost)
         break
       case 'over':
+        this.rider?.cheered()
         hud.setPlaying(false)
         this.stage = 'ending'
         this.endTimer = 1.3

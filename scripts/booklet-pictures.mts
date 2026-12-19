@@ -5,6 +5,8 @@
 // the left page that is not the page's flat grey), cuts a square out of its
 // bottom (where the build stands), and writes
 // src/toys/modu/pictures/<build id>.webp, all the same size.
+// It also cuts the photo of the whole set from "What's in the Box?" (booklet
+// page 71) for the demo product page: src/demo/dreamer-set.webp.
 // The pictures are committed (the store may use MODU's official pictures); the
 // booklet itself stays out of the repo.
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
@@ -91,4 +93,34 @@ for (const build of makeDreamer().builds) {
   const bytes = await out.encode('webp', QUALITY)
   await writeFile(file, bytes)
   console.log(`${build.id}: page ${build.page}, photo ${p.w}×${p.h} at ${p.x},${p.y} → ${file} (${Math.round(bytes.length / 1024)} kB)`)
+}
+
+// The whole set, from "What's in the Box?" (page 71, the right page of PDF
+// page 36): the big photo at the top of the left page, kept whole, clear of
+// its rounded corners.
+{
+  const BOX_PAGE = 71
+  const WIDTH = 960
+  const page = await doc.getPage((BOX_PAGE + 1) / 2)
+  const viewport = page.getViewport({ scale: SCALE })
+  const width = Math.ceil(viewport.width)
+  const height = Math.ceil(viewport.height)
+  const canvas = createCanvas(width, height)
+  const ctx = canvas.getContext('2d')
+  ctx.fillStyle = '#ffffff'
+  ctx.fillRect(0, 0, width, height)
+  await page.render({ canvas, canvasContext: ctx, viewport } as never).promise
+  const p = findPhoto(ctx, width, height)
+  if (p.w < width / 4 || p.h < height / 4) throw new Error(`set: no photo found on booklet page ${BOX_PAGE} (${JSON.stringify(p)})`)
+  const inset = Math.round(Math.min(p.w, p.h) * 0.025)
+  const sw = p.w - 2 * inset
+  const sh = p.h - 2 * inset
+  const out = createCanvas(WIDTH, Math.round((WIDTH * sh) / sw))
+  const octx = out.getContext('2d')
+  octx.imageSmoothingQuality = 'high'
+  octx.drawImage(canvas, p.x + inset, p.y + inset, sw, sh, 0, 0, out.width, out.height)
+  const file = 'src/demo/dreamer-set.webp'
+  const bytes = await out.encode('webp', 72)
+  await writeFile(file, bytes)
+  console.log(`set: page ${BOX_PAGE}, photo ${p.w}×${p.h} → ${file} ${out.width}×${out.height} (${Math.round(bytes.length / 1024)} kB)`)
 }

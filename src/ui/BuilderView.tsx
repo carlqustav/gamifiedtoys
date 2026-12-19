@@ -58,7 +58,12 @@ export function BuilderView(props: BuilderViewProps) {
   const [noWebgl, setNoWebgl] = useState(false)
   const reduced = usePrefersReducedMotion()
   const game = useMemo(() => product.minigames?.find((g) => g.build === build.id), [product, build.id])
-  const [playing, setPlaying] = useState(false)
+  // Opened from a catalog card's game button: in game mode from the first
+  // paint, so the build page never shows before the game.
+  const [playing, setPlaying] = useState(() => !!props.startGame && !!game)
+  const [entering] = useState(() => !!props.startGame && !!game)
+  /** The engine is up (set by the engine effect), so a game can start. */
+  const [ready, setReady] = useState(false)
   /** While a game runs it owns the scene: the guide neither poses parts nor takes keys. */
   const playingRef = useRef(false)
   const running = useRef<Minigame | null>(null)
@@ -71,7 +76,7 @@ export function BuilderView(props: BuilderViewProps) {
   useEffect(() => {
     const e = engine.current
     const hud = hudRef.current
-    if (!playing || !game || !e || !hud) return
+    if (!playing || !ready || !game || !e || !hud) return
     playingRef.current = true
     // Play can be pressed while parts are still flying in: finish the build
     // at once and put the tray away, so the game gets the whole vehicle.
@@ -92,7 +97,7 @@ export function BuilderView(props: BuilderViewProps) {
     }
     // The language reaches a running game below; motion changes apply to the next one.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [playing, game, build])
+  }, [playing, ready, game, build])
 
   useEffect(() => {
     running.current?.setLang(lang)
@@ -135,7 +140,9 @@ export function BuilderView(props: BuilderViewProps) {
     engine.current = { viewer, assembly, player, factory }
     prevSlide.current = null
     ;(window as unknown as { __toyGuide?: unknown }).__toyGuide = { viewer, player, assembly, build }
+    setReady(true)
     return () => {
+      setReady(false)
       unhook()
       engine.current = null
       assembly.dispose()
@@ -145,16 +152,6 @@ export function BuilderView(props: BuilderViewProps) {
     // The engine is rebuilt only when the build changes; colourway and motion are applied below.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [build.id])
-
-  // Opened from a card's game button: the engine is up now, start the game.
-  useEffect(() => {
-    if (props.startGame && game && engine.current) {
-      setAuto(false)
-      setPlaying(true)
-    }
-    // Once, on opening.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
 
   useEffect(() => {
     const e = engine.current
@@ -252,7 +249,7 @@ export function BuilderView(props: BuilderViewProps) {
   }, [build])
 
   return (
-    <div className={`gt-builder${playing ? ' gt-playing' : ''}`}>
+    <div className={`gt-builder${playing ? ' gt-playing' : ''}${entering ? ' gt-entering' : ''}`}>
       <div className="gt-stage" ref={hostRef} aria-label={tr(lang, 'dragHint')}>
         {noWebgl && <div className="gt-nowebgl">{tr(lang, 'noWebgl')}</div>}
         {/* Everything that steers the build, kept together round it. */}

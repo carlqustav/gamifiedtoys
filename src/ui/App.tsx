@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type CSSProperties, type MouseEvent } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent } from 'react'
 import { isAuthored, type Build, type Colorway, type Lang, type Product } from '../engine/kit'
 import { renderLater, ThumbnailRenderer } from '../engine/thumbnails'
 import type { VisualFactory } from '../engine/visuals'
@@ -89,6 +89,10 @@ export function App({ product, init, makeFactory, wayBack }: Props) {
   const [thumbs, setThumbs] = useState<Record<string, string>>({})
   const [icons, setIcons] = useState<Record<string, string>>({})
 
+  // The catalog's thumbnails wait while a build (or its game) is open: their
+  // renders would compete with it, and the catalog isn't on screen anyway.
+  const buildOpen = useRef(buildId !== null)
+  buildOpen.current = buildId !== null
   const build = useMemo(
     () => (buildId ? (product.builds.find((b) => b.id === buildId && isAuthored(b)) as Build | undefined) : undefined),
     [product, buildId],
@@ -135,11 +139,16 @@ export function App({ product, init, makeFactory, wayBack }: Props) {
         shots = new ThumbnailRenderer(360, 270)
         // Every build, photo or not: the render sits small in the photo's corner.
         const authored = product.builds.filter(isAuthored)
-        await renderLater(authored, (b) => {
-          if (cancelled) return
-          const url = shots!.build(b, product.partTypes, factory)
-          setThumbs((prev) => ({ ...prev, [b.id]: url }))
-        })
+        await renderLater(
+          authored,
+          (b) => {
+            if (cancelled) return
+            const url = shots!.build(b, product.partTypes, factory)
+            setThumbs((prev) => ({ ...prev, [b.id]: url }))
+          },
+          () => buildOpen.current,
+          () => cancelled,
+        )
       } catch (err) {
         console.warn('thumbnails unavailable', err)
       } finally {

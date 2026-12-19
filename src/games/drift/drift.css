@@ -430,6 +430,23 @@
   pointer-events: auto;
 }
 
+/* The start and end cards: the cross, timer and score stay above the shade,
+   undimmed, and the cross leaves at once (no question outside a round). The
+   card keeps clear of them. */
+.dg-top {
+  z-index: 2;
+}
+
+.dg-shade-open {
+  z-index: 1;
+  padding-top: 76px;
+}
+
+/* The leave question covers them all. */
+.dg-shade:not(.dg-shade-open) {
+  z-index: 3;
+}
+
 .dg-card {
   width: min(400px, 100%);
   padding: 20px 22px 22px;

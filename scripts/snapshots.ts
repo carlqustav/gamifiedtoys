@@ -112,9 +112,16 @@ const authored = DREAMER_BUILDS.filter((b) => AUTHORED[b.id])
   )
   const badCards = cards.filter((c) => !c.see || !c.row || !c.mini)
   if (badCards.length) errors.push(`catalog: cards without See build, the game beside it or the small render: ${JSON.stringify(badCards)}`)
+  // Straight into the game: the build page never shows first.
+  await page.evaluate(
+    "window.__seen = []; new MutationObserver(() => { const b = document.querySelector('.gt-builder'); if (b) window.__seen.push(b.classList.contains('gt-playing')) }).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] })",
+  )
   await page.click('[data-build="scooter-board"] .gt-card-game')
   await page.waitForSelector('.dg-intro', { timeout: 15000 }).catch(() => errors.push('catalog: the card\'s game button did not open the game'))
-  await page.keyboard.press('Escape')
+  if (await page.evaluate('window.__seen.includes(false)')) errors.push('catalog: the build page showed before the game')
+  // On the start card the cross is above the shade and leaves without asking.
+  await page.click('.dg-exit')
+  await page.waitForSelector('.gt-card-finished', { timeout: 5000 }).catch(() => errors.push('catalog: the cross on the start card did not leave the game'))
   await page.waitForSelector('.gt-btn-play')
 
   for (const meta of authored) {

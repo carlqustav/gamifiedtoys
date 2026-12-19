@@ -40,29 +40,18 @@
         }
       }
       .gallery {
-        position: relative;
-        aspect-ratio: 4 / 5;
-        border-radius: 20px;
-        background: radial-gradient(120% 100% at 50% 10%, #fbf8f3, #efe7dc);
-        overflow: hidden;
+        display: grid;
+        gap: 12px;
+        align-content: start;
       }
-      .gallery .blk {
-        position: absolute;
-        border-radius: 10px;
-        background: var(--block, #c8785f);
-        box-shadow: inset 0 -8px 0 rgba(0, 0, 0, 0.08), 0 14px 30px rgba(60, 40, 20, 0.15);
-        background-image: radial-gradient(circle, rgba(0, 0, 0, 0.28) 0 9px, transparent 10px);
-        background-size: 44px 44px;
-        background-position: 12px 12px;
-        transition: background-color 0.3s ease;
-      }
-      .gallery .peg {
-        position: absolute;
-        width: 18px;
-        height: 70px;
-        border-radius: 9px;
-        background: var(--accent, #cdd3bd);
-        transition: background-color 0.3s ease;
+      .gallery img {
+        display: block;
+        width: 100%;
+        height: auto;
+        aspect-ratio: 960 / 709;
+        border-radius: 16px;
+        object-fit: cover;
+        background: #efe7dc;
       }
       h1 {
         margin: 0 0 6px;
@@ -111,8 +100,10 @@
         outline: 3px solid #ff7a2f;
         outline-offset: 3px;
       }
+      /* Right under the picture: Buy and the guide, side by side. */
       .buttons {
         display: grid;
+        grid-template-columns: 1fr 1fr;
         gap: 10px;
       }
       .btn {
@@ -151,30 +142,14 @@
         color: var(--muted);
         line-height: 1.7;
       }
-      @media (prefers-reduced-motion: reduce) {
-        .gallery .blk,
-        .gallery .peg {
-          transition: none;
-        }
-      }
     </style>
   </head>
   <body>
     <p class="demo-note">Demo ürün sayfası: mağaza entegrasyonunu denemek içindir.</p>
     <main>
-      <div class="gallery" aria-hidden="true">
-        <div class="blk" style="left: 10%; top: 58%; width: 80%; height: 16%"></div>
-        <div class="blk" style="left: 18%; top: 38%; width: 34%; height: 20%"></div>
-        <div class="blk" style="left: 56%; top: 30%; width: 26%; height: 28%; border-radius: 10px 10px 10px 60px"></div>
-        <div class="peg" style="left: 62%; top: 16%"></div>
-        <div class="peg" style="left: 72%; top: 18%"></div>
-      </div>
-      <div>
-        <p class="brand">MODU</p>
-        <h1>Dreamer Set</h1>
-        <p class="price">—</p>
-        <div><strong>Renk</strong></div>
-        <div class="swatches" role="radiogroup" id="colorways"></div>
+      <div class="gallery">
+        <!-- MODU's official photo of the set, from the booklet's "What's in the Box?" (scripts/booklet-pictures.mts). -->
+        <img src="./src/demo/dreamer-set.webp" width="960" height="709" alt="MODU Dreamer Set: kutusu, blokları, pimleri ve tekerleri" />
         <div class="buttons">
           <button class="btn btn-cart" type="button">Sepete Ekle</button>
           <a class="btn btn-guide" id="open-guide" href="./modu-dreamer.html" data-toy-guide data-toy-guide-colorway="bo-dg">
@@ -182,9 +157,16 @@
               <path d="M12 2.5l8.5 4.8v9.4L12 21.5l-8.5-4.8V7.3z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" />
               <path d="M3.8 7.4L12 12l8.2-4.6M12 12v9.3" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" />
             </svg>
-            3D Kurulum Rehberi
+            3D ve Oyun
           </a>
         </div>
+      </div>
+      <div>
+        <p class="brand">MODU</p>
+        <h1>Dreamer Set</h1>
+        <p class="price">—</p>
+        <div><strong>Renk</strong></div>
+        <div class="swatches" role="radiogroup" id="colorways"></div>
         <ul class="facts">
           <li>34 parça: 7 blok, 18 pim, 4 döner teker, 4 köpük teker</li>
           <li>25'ten fazla yapı · 0–6 yaş · en fazla 50 kg</li>

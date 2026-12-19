@@ -145,9 +145,18 @@ export class ThumbnailRenderer {
 }
 
 /** Render many images without blocking the page: one per animation frame. */
-export async function renderLater<T>(items: readonly T[], render: (item: T) => void): Promise<void> {
+export async function renderLater<T>(
+  items: readonly T[],
+  render: (item: T) => void,
+  /** While this says so, the queue waits (a build or game is open), then goes on. */
+  paused?: () => boolean,
+  cancelled?: () => boolean,
+): Promise<void> {
   for (const item of items) {
-    await new Promise((r) => requestAnimationFrame(() => r(null)))
+    do {
+      await new Promise((r) => requestAnimationFrame(() => r(null)))
+      if (cancelled?.()) return
+    } while (paused?.())
     render(item)
   }
 }

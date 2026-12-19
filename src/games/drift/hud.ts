@@ -259,7 +259,9 @@ export class DriftHud {
 
   private openCard(cls: string): HTMLElement {
     this.closeCard()
-    const shade = el('div', 'dg-shade', this.root)
+    // The leave question covers everything; the start and end cards leave
+    // the cross, timer and score above their shade (dg-shade-open).
+    const shade = el('div', cls === 'dg-confirm' ? 'dg-shade' : 'dg-shade dg-shade-open', this.root)
     const card = el('div', `dg-card ${cls}`, shade)
     card.setAttribute('role', 'dialog')
     card.setAttribute('aria-modal', 'true')

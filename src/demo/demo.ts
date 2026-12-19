@@ -11,8 +11,6 @@ const initial = find(new URLSearchParams(location.search).get('colorway'))
 function choose(id: string) {
   const c = find(id)
   link.dataset.toyGuideColorway = c.id
-  document.documentElement.style.setProperty('--block', c.block)
-  document.documentElement.style.setProperty('--accent', c.accent)
   // The colourway lives in the page's URL, as each colourway has its own page
   // on the store, so coming back from the guide shows the one picked.
   const url = new URL(location.href)

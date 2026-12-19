@@ -6,7 +6,7 @@ The first product is the **MODU Dreamer set**: 7 foam blocks, 18 pegs, 4 swirly 
 
 ## What the guide does
 
-- **Catalog**: all 27 builds, each pictured by its official photo from MODU's booklet (cropped to one square size, see `npm run booklet-pictures`), with filters, ages, build time and step count. A small square render of our 3D model sits in the photo's bottom-left corner. Under the name and details, **Inspect** sits on the left (the whole row when there is no game), and a build with a mini game has a black button with a game controller and the game's name on the right, which opens the build straight into the game. Clicking anywhere else on the card opens the build too.
+- **Catalog**: all 27 builds, each pictured by its official photo from MODU's booklet (cropped to one square size, see `npm run booklet-pictures`), with filters, ages, build time and step count. A small square render of our 3D model sits in the photo's bottom-left corner. Under the name and details, **Inspect** sits on the left (the whole row when there is no game), and a build with a mini game has a black button with a game controller and the game's name on the right, which opens the build straight into the game's start card: the build page never shows first, and the view fades in. Clicking anywhere else on the card opens the build too.
 - **Builder**, one build at a time, as slides: step pills along the bottom; on the 3D view, the previous and next step (both yellow) on its sides, and a row along its bottom: autoplay with "reset view" beside it on the left, the build's mini game in the middle on every slide, and **Buy** on the right (not wired to the store yet). On a phone the pill bar scrolls sideways, with a faint orange glow on the side that has more pills. The step card sits under the view, so the build stays in the middle; on a phone held sideways it takes a column on the right instead, with the step pills centred under the view. On a wide screen the controls stay in a band close round the build:
   1. **Build** (a cube icon): the finished build on a turntable, with a description, the booklet tip and a safety note for swirly-wheel builds. Along the bottom of the view, **Start building** takes autoplay's place, and the build's mini game sits in the middle: **Living Room Drift** on the four builds that ride on swirly wheels (Scooter Board, Wheely Cart, Swirly Ride and Long Ride) and **Balance Tower** on the Balance Board (see below), with the game's best score on the button. Other builds show the button marked "soon". Previous from here goes to the last step.
   2. **Parts**: everything the build needs, laid out on a mat in front of it.
@@ -32,7 +32,7 @@ The mini game of the four builds on swirly wheels: Scooter Board, Wheely Cart, S
   - Every finished lap adds 0.5 to a lap bonus: points = base × (1 + 0.5 × laps) × the drift's multiplier. A lap saves nothing by itself: a drift going over the line carries on and is saved when it ends, at the lap bonus of that moment. The HUD shows the lap bonus next to the lap count.
   - A round lasts one minute. When time runs out, the drift in progress is saved.
 - **Laps** follow the car along its own lane through the crossing. A lap passes the middle of one loop of the 8, then the middle of the other, then the line: going round one loop again and again, turning back into it at the crossing, never makes one.
-- **Leaving**: the ✕ button asks "Leave the game?" first, with the round paused while it asks; Esc leaves at once.
+- **Leaving**: mid-round the ✕ button asks "Leave the game?" first, with the round paused while it asks; on the start and end cards it leaves at once, and stays above their shade with the timer and score. Esc leaves at once.
 - **End screen**: "Bed time!", "Food time!" or "Bath time!", with the score, the best drift, laps, crashes and the game's best score (also on the start card). **Play again** builds a new room. Pressing Play while the build is still flying in finishes it at once; **Back to the build** (or Esc) returns to the Build slide as it was.
 - **Camera**: the room is seen from above, following the car; wide screens see more of the room, with the timer, score and ✕ kept in a band over the middle of it (70% of the width, narrower still on 21:9). The sun's shadows cover the whole room from the start of a round. The car is drawn between the 120 Hz physics steps, so it moves smoothly at any frame rate.
 
@@ -56,7 +56,7 @@ npm test           # unit tests and build validator (Vitest)
 npm run build      # typecheck, then dist/modu-dreamer.html, dist/toy-guide-launcher.js, dist/index.html
 npm run snapshots  # screenshots of the built guide in the installed Chrome (needs npm run build first)
 npm run booklet -- <booklet.pdf>   # render the booklet's pages to reference/ for authoring
-npm run booklet-pictures -- <booklet.pdf>   # crop each build's photo to src/toys/modu/pictures/
+npm run booklet-pictures -- <booklet.pdf>   # crop each build's photo to src/toys/modu/pictures/, and the set's to src/demo/
 ```
 
 On this Windows machine, run Vitest from PowerShell. Started from Git Bash, it fails with `Cannot read properties of undefined (reading 'config')`.
@@ -95,7 +95,7 @@ Guide URL parameters:
 
 Every push to `main` publishes `dist/` to GitHub Pages through `.github/workflows/deploy.yml`. The workflow runs the tests, builds, then deploys; if anything fails, the site stays as it was. It can also be started by hand from the repo's Actions tab.
 
-- The site is `https://<user>.github.io/<repo>/`. The demo product page is at the root, and the guide is at `modu-dreamer.html`.
+- The site is `https://<user>.github.io/<repo>/`. The demo product page is at the root, and the guide is at `modu-dreamer.html`. The demo page shows the set's photo with **Sepete Ekle** and **3D ve Oyun** (the guide and its games) right under it.
 - One-time setup: in the repo's Settings > Pages, set the source to **GitHub Actions**.
 - A Pages site is public, even when the repo is private. On a free GitHub plan, the repo itself must also be public.
 
@@ -171,5 +171,5 @@ Add the toy's parts and builds under `src/toys/<brand>/`, an entry `src/products
   - The exact peg and wheel dimensions are estimates.
   - The base's underside step is modelled as symmetric; MODU's drawing shows it slightly asymmetric.
 - **Booklet content**: build names, tips and play ideas paraphrase the booklet. Using MODU's material in production needs the distributor's OK.
-- **Pictures**: the catalog's card pictures are the official photos from MODU's booklet, used with the owner's OK and cropped to a square by `scripts/booklet-pictures.mts`. The 3D models and part icons are our own renders.
+- **Pictures**: the catalog's card pictures are the official photos from MODU's booklet, used with the owner's OK and cropped to a square by `scripts/booklet-pictures.mts`. The demo product page shows the booklet's photo of the whole set ("What's in the Box?"), cut by the same script. The 3D models and part icons are our own renders.
 - **Hosting**: GitHub Pages, deployed on every push to `main` (see above), once the repo is on GitHub.

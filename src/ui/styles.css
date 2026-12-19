@@ -1330,7 +1330,22 @@ a:focus-visible,
   }
 }
 
+/* Opened straight into a game from a catalog card: the stage fades in. */
+.gt-entering .gt-stage {
+  animation: gt-fade-in 0.25s ease-out both;
+}
+
+@keyframes gt-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .gt-entering .gt-stage {
+    animation: none;
+  }
+
   * {
     transition: none !important;
     scroll-behavior: auto !important;

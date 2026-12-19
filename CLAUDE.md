@@ -5,7 +5,7 @@
 ## Ground rules from the owner
 
 - **Not a standalone site.** This is a feature of hupalupa.store, which runs on T-Soft's v5 theme: vanilla JS, no jQuery. The store is **not** migrating to React: a move is only a possibility "in some future", with no plan or date. Don't describe one as planned or build for one.
-- **One self-contained HTML file per product.** It holds the instructions now and the minigames later. The store opens it in a fullscreen iframe through `src/launcher/launcher.ts`. Nothing may load from outside the file: fonts, data and scripts are all inlined by `vite-plugin-singlefile` in `scripts/build.mjs`.
+- **One self-contained HTML file per product.** It holds the instructions now and the minigames later. It is a page of its own: the store links to it in the same tab, with no fullscreen, iframe or overlay (owner's decision). `src/launcher/launcher.ts` completes the link with `lang`, colourway or SKU, and `return`. The catalog's back button returns to the product page through the history, or else to `return` (`src/ui/navigation.ts`, which accepts only hupalupa.store and the guide's own site). Nothing may load from outside the file: fonts, data and scripts are all inlined by `vite-plugin-singlefile` in `scripts/build.mjs`.
 - **Slide order in the builder:**
   - 0 = **Result**: the finished build on a turntable, with the Mini game button, which is a placeholder for now.
   - 1 = **Parts**.
@@ -24,9 +24,9 @@
   - every slide of every build, with a contact sheet per build;
   - mid-animation frames;
   - a phone-sized pass;
-  - the store page opening and closing the guide.
+  - the demo product page going to the guide and back, in the same tab and in a new one.
 
-  Console errors fail the run. Look at the images after any visual change.
+  Console errors and broken navigation fail the run. Look at the images after any visual change.
 - `npm run booklet -- <pdf>`: renders MODU's booklet to `reference/booklet/`. The `reference/` folder is gitignored, because the booklet is MODU's material. Diagrams for build N are on PDF page (N+1)/2.
 
 ## Engine conventions (`src/engine`, no React imports)

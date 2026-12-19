@@ -116,13 +116,19 @@
         gap: 10px;
       }
       .btn {
+        box-sizing: border-box;
         height: 52px;
         border: 0;
         border-radius: 12px;
         font: inherit;
         font-weight: 700;
         font-size: 16px;
+        text-decoration: none;
         cursor: pointer;
+      }
+      .btn:focus-visible {
+        outline: 3px solid #ff7a2f;
+        outline-offset: 3px;
       }
       .btn-cart {
         background: var(--primary);
@@ -145,6 +151,12 @@
         color: var(--muted);
         line-height: 1.7;
       }
+      @media (prefers-reduced-motion: reduce) {
+        .gallery .blk,
+        .gallery .peg {
+          transition: none;
+        }
+      }
     </style>
   </head>
   <body>
@@ -165,13 +177,13 @@
         <div class="swatches" role="radiogroup" id="colorways"></div>
         <div class="buttons">
           <button class="btn btn-cart" type="button">Sepete Ekle</button>
-          <button class="btn btn-guide" type="button" id="open-guide" data-toy-guide="./modu-dreamer.html" data-toy-guide-colorway="bo-dg">
+          <a class="btn btn-guide" id="open-guide" href="./modu-dreamer.html" data-toy-guide data-toy-guide-colorway="bo-dg">
             <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
               <path d="M12 2.5l8.5 4.8v9.4L12 21.5l-8.5-4.8V7.3z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" />
               <path d="M3.8 7.4L12 12l8.2-4.6M12 12v9.3" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" />
             </svg>
             3D Kurulum Rehberi
-          </button>
+          </a>
         </div>
         <ul class="facts">
           <li>34 parça: 7 blok, 18 pim, 4 döner teker, 4 köpük teker</li>

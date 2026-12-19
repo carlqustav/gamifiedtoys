@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useMemo, useState, type CSSProperties } from 'react'
+import { useCallback, useEffect, useMemo, useState, type CSSProperties, type MouseEvent } from 'react'
 import { isAuthored, type Build, type Colorway, type Lang, type Product } from '../engine/kit'
 import { renderLater, ThumbnailRenderer } from '../engine/thumbnails'
 import type { VisualFactory } from '../engine/visuals'
 import { BuilderView } from './BuilderView'
 import { Catalog } from './Catalog'
 import { tr } from './i18n'
+import { parseStep, type WayBack } from './navigation'
 
 export interface AppInit {
   lang: Lang
@@ -18,8 +19,8 @@ interface Props {
   product: Product
   init: AppInit
   makeFactory: (c: Colorway) => VisualFactory
-  /** Close the guide (null when it cannot be closed, e.g. opened directly). */
-  onClose: (() => void) | null
+  /** How the back button returns to the store's product page; null leaves the button out. */
+  wayBack: WayBack | null
 }
 
 function writeUrl(state: { lang: Lang; colorway: string; build?: string; step: number | null }) {
@@ -34,12 +35,55 @@ function writeUrl(state: { lang: Lang; colorway: string; build?: string; step: n
   history.replaceState(history.state, '', url)
 }
 
-export function App({ product, init, makeFactory, onClose }: Props) {
+/** Opening a build from the catalog adds this history entry, so the browser's Back returns to the catalog. */
+const BUILD_ENTRY = { toyGuide: 'build' }
+const onBuildEntry = () => (history.state as { toyGuide?: string } | null)?.toyGuide === BUILD_ENTRY.toyGuide
+
+const authoredId = (product: Product, id: string | null | undefined): string | null => {
+  const b = product.builds.find((x) => x.id === id)
+  return b && isAuthored(b) ? b.id : null
+}
+
+function BackIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+      <path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  )
+}
+
+/** Back to the product page: a link to it, which plain clicks follow back through the history when that leads there. */
+function LeaveButton({ lang, way }: { lang: Lang; way: WayBack }) {
+  const content = (
+    <>
+      <BackIcon />
+      <span>{tr(lang, 'leave')}</span>
+    </>
+  )
+  if (!way.href) {
+    return (
+      <button type="button" className="gt-back gt-leave" onClick={() => history.back()}>
+        {content}
+      </button>
+    )
+  }
+  const onClick = (e: MouseEvent<HTMLAnchorElement>) => {
+    if (!way.viaHistory || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
+    e.preventDefault()
+    history.back()
+  }
+  return (
+    <a className="gt-back gt-leave" href={way.href} onClick={onClick}>
+      {content}
+    </a>
+  )
+}
+
+export function App({ product, init, makeFactory, wayBack }: Props) {
   const [lang, setLang] = useState<Lang>(init.lang)
   const [colorwayId, setColorwayId] = useState(init.colorway)
   const colorway = product.colorways.find((c) => c.id === colorwayId) ?? product.colorways[0]
-  const startBuild = product.builds.find((b) => b.id === init.build)
-  const [buildId, setBuildId] = useState<string | null>(startBuild && isAuthored(startBuild) ? startBuild.id : null)
+  const [buildId, setBuildId] = useState<string | null>(() => authoredId(product, init.build))
   const [initialStep, setInitialStep] = useState<number | null>(init.step ?? null)
   const [step, setStep] = useState<number | null>(init.step ?? null)
   const [thumbs, setThumbs] = useState<Record<string, string>>({})
@@ -58,6 +102,20 @@ export function App({ product, init, makeFactory, onClose }: Props) {
   useEffect(() => {
     writeUrl({ lang, colorway: colorway.id, build: build?.id, step: build ? step : null })
   }, [lang, colorway.id, build, step])
+
+  // Browser Back and Forward between the catalog and a build. The language
+  // and colourway stay as they are; the effect above puts them back in the URL.
+  useEffect(() => {
+    const onPop = () => {
+      const p = new URLSearchParams(location.search)
+      const s = parseStep(p.get('step'))
+      setInitialStep(s)
+      setStep(s)
+      setBuildId(authoredId(product, p.get('build')))
+    }
+    window.addEventListener('popstate', onPop)
+    return () => window.removeEventListener('popstate', onPop)
+  }, [product])
 
   // Catalog thumbnails and part icons, re-rendered per colourway.
   useEffect(() => {
@@ -96,38 +154,43 @@ export function App({ product, init, makeFactory, onClose }: Props) {
   }, [product, colorway, makeFactory])
 
   const open = useCallback((id: string) => {
+    history.pushState(BUILD_ENTRY, '')
     // Every build opens on its finished result; the steps follow.
     setInitialStep(null)
     setStep(null)
     setBuildId(id)
   }, [])
 
-  const back = useCallback(() => setBuildId(null), [])
+  // To the catalog: back through the history when the build was opened from
+  // it, so Back and Forward stay in step; in place when the page opened on the build.
+  const back = useCallback(() => {
+    if (onBuildEntry()) history.back()
+    else setBuildId(null)
+  }, [])
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return
-      if (build) back()
-      else onClose?.()
+      if (e.key === 'Escape' && build) back()
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [build, back, onClose])
+  }, [build, back])
 
   return (
     <div className="gt-app" style={{ '--gt-block': colorway.block, '--gt-accent': colorway.accent } as CSSProperties}>
       <header className="gt-topbar">
         {build ? (
           <button type="button" className="gt-back" onClick={back}>
-            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
-              <path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
+            <BackIcon />
             <span>{tr(lang, 'back')}</span>
           </button>
         ) : (
-          <span className="gt-brand">
-            <strong>{product.brand}</strong> {product.name[lang].replace(product.brand, '').trim()}
-          </span>
+          <>
+            {wayBack && <LeaveButton lang={lang} way={wayBack} />}
+            <span className="gt-brand">
+              <strong>{product.brand}</strong> {product.name[lang].replace(product.brand, '').trim()}
+            </span>
+          </>
         )}
         {build && <h1 className="gt-title">{build.name[lang]}</h1>}
         <div className="gt-top-actions">
@@ -155,13 +218,6 @@ export function App({ product, init, makeFactory, onClose }: Props) {
           >
             {lang === 'tr' ? 'EN' : 'TR'}
           </button>
-          {onClose && (
-            <button type="button" className="gt-icon-btn gt-close" onClick={onClose} aria-label={tr(lang, 'close')} title={tr(lang, 'close')}>
-              <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
-                <path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" />
-              </svg>
-            </button>
-          )}
         </div>
       </header>
       <main className="gt-main">

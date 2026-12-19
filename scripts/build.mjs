@@ -1,7 +1,7 @@
 // Production build.
 //  1. Every product page becomes ONE self-contained HTML file in dist/
 //     (all JS, CSS, fonts and 3D data inlined), e.g. dist/modu-dreamer.html.
-//  2. The demo product page (index.html) that opens a guide in a fullscreen iframe.
+//  2. The demo product page (index.html), which links to a guide.
 //  3. The tiny launcher script the store will load: dist/toy-guide-launcher.js.
 import { rm } from 'node:fs/promises'
 import { build } from 'vite'

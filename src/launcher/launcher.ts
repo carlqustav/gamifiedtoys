@@ -1,117 +1,75 @@
-// Tiny, dependency-free launcher for store pages: opens a product's guide
-// (one self-contained HTML file) in a fullscreen overlay iframe.
+// Tiny, dependency-free launcher for store pages. A product's guide is a page
+// of its own (one self-contained HTML file) that opens in the same tab; its
+// back button returns to the product page. The launcher only builds the
+// guide's address: the page's language, the colourway or SKU, and `return`,
+// the product page to come back to.
 //
-//   <script src="toy-guide-launcher.js"></script>
-//   <button data-toy-guide="https://cdn.example/modu-dreamer.html" data-toy-guide-sku="M-SET-DRE-BO-DG">3D Kurulum Rehberi</button>
+//   <script src="toy-guide-launcher.js" defer></script>
+//   <a href="https://cdn.example/modu-dreamer.html" data-toy-guide data-toy-guide-sku="M-SET-DRE-BO-DG">3D Kurulum Rehberi</a>
 //
-// or from script: ToyGuide.open({ src, lang, colorway, sku, build }).
-// Closes on Esc, on the browser's Back button, and when the guide asks
-// (postMessage { type: 'toy-guide:close' } from its own iframe).
+// The link works without the script too, in the default colourway.
+// From script: ToyGuide.open({ src, lang, colorway, sku, build }).
 
-export interface OpenOptions {
-  /** URL of the product's guide HTML. */
+export interface GuideOptions {
+  /** URL of the product's guide page. */
   src: string
+  /** Defaults to the page's <html lang>. */
   lang?: string
   colorway?: string
   /** Store SKU / supplier code; the guide maps it to a colourway. */
   sku?: string
   build?: string
-  /** Try the Fullscreen API (default true). Falls back to a full-viewport overlay. */
-  fullscreen?: boolean
-  onClose?: () => void
+  /** Where the guide's back button leads; defaults to this page. */
+  returnUrl?: string
 }
 
-export interface GuideHandle {
-  close(): void
-}
-
-let current: GuideHandle | null = null
-
-export function open(opts: OpenOptions): GuideHandle {
-  current?.close()
-  const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null
-
+/** The guide's address for these options. */
+export function guideUrl(opts: GuideOptions): string {
   const url = new URL(opts.src, location.href)
+  const p = url.searchParams
   const lang = opts.lang ?? document.documentElement.lang
-  if (lang) url.searchParams.set('lang', lang.slice(0, 2).toLowerCase())
-  if (opts.colorway) url.searchParams.set('colorway', opts.colorway)
-  if (opts.sku) url.searchParams.set('sku', opts.sku)
-  if (opts.build) url.searchParams.set('build', opts.build)
-
-  const overlay = document.createElement('div')
-  overlay.setAttribute('role', 'dialog')
-  overlay.setAttribute('aria-modal', 'true')
-  overlay.style.cssText =
-    'position:fixed;inset:0;z-index:2147483000;background:#f4efe8;opacity:0;transition:opacity .2s ease;'
-  const frame = document.createElement('iframe')
-  frame.src = url.href
-  frame.title = '3D'
-  frame.allow = 'fullscreen'
-  frame.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;border:0;display:block;background:#f4efe8;'
-  overlay.appendChild(frame)
-  document.body.appendChild(overlay)
-  requestAnimationFrame(() => (overlay.style.opacity = '1'))
-  frame.addEventListener('load', () => frame.focus())
-
-  const root = document.documentElement
-  const prevOverflow = root.style.overflow
-  root.style.overflow = 'hidden'
-
-  // Back button closes the guide instead of leaving the product page.
-  history.pushState({ toyGuide: true }, '')
-  let closed = false
-
-  const onMessage = (e: MessageEvent) => {
-    if (e.source === frame.contentWindow && (e.data as { type?: string } | null)?.type === 'toy-guide:close') close()
-  }
-  const onKey = (e: KeyboardEvent) => {
-    if (e.key === 'Escape') close()
-  }
-  const onPop = () => close(true)
-
-  function close(fromHistory = false) {
-    if (closed) return
-    closed = true
-    window.removeEventListener('message', onMessage)
-    window.removeEventListener('keydown', onKey)
-    window.removeEventListener('popstate', onPop)
-    if (document.fullscreenElement === overlay) void document.exitFullscreen().catch(() => undefined)
-    overlay.style.opacity = '0'
-    setTimeout(() => overlay.remove(), 200)
-    root.style.overflow = prevOverflow
-    if (!fromHistory && (history.state as { toyGuide?: boolean } | null)?.toyGuide) history.back()
-    opener?.focus()
-    if (current === handle) current = null
-    opts.onClose?.()
-  }
-
-  window.addEventListener('message', onMessage)
-  window.addEventListener('keydown', onKey)
-  window.addEventListener('popstate', onPop)
-
-  if (opts.fullscreen !== false && overlay.requestFullscreen) {
-    overlay.requestFullscreen({ navigationUI: 'hide' }).catch(() => undefined)
-  }
-
-  const handle: GuideHandle = { close: () => close() }
-  current = handle
-  return handle
+  if (lang) p.set('lang', lang.slice(0, 2).toLowerCase())
+  if (opts.colorway) p.set('colorway', opts.colorway)
+  if (opts.sku) p.set('sku', opts.sku)
+  if (opts.build) p.set('build', opts.build)
+  p.set('return', opts.returnUrl ?? location.href)
+  return url.href
 }
 
-/** Wire up every [data-toy-guide] element on the page. */
+/** Go to the guide in this tab. */
+export function open(opts: GuideOptions): void {
+  location.assign(guideUrl(opts))
+}
+
+/**
+ * Wire up every [data-toy-guide] element: its value, or a link's own href, is
+ * the guide's URL. Links stay links, so opening them in a new tab works; other
+ * elements go to the guide when clicked.
+ */
 export function attach(root: ParentNode = document): void {
   root.querySelectorAll<HTMLElement>('[data-toy-guide]').forEach((el) => {
-    if (el.dataset.toyGuideBound) return
+    const src = el.dataset.toyGuide || el.getAttribute('href')
+    if (el.dataset.toyGuideBound || !src) return
     el.dataset.toyGuideBound = '1'
-    el.addEventListener('click', (e) => {
-      e.preventDefault()
-      open({
-        src: el.dataset.toyGuide!,
-        colorway: el.dataset.toyGuideColorway,
-        sku: el.dataset.toyGuideSku,
-        build: el.dataset.toyGuideBuild,
-      })
+    const options = (): GuideOptions => ({
+      src: el.dataset.toyGuide || src,
+      colorway: el.dataset.toyGuideColorway,
+      sku: el.dataset.toyGuideSku,
+      build: el.dataset.toyGuideBuild,
     })
+    if (el instanceof HTMLAnchorElement) {
+      // The page may change the colourway after this runs (a swatch, a
+      // variant), so the href is brought up to date whenever the link may be
+      // used: hovered, focused, pressed or right-clicked.
+      const refresh = () => (el.href = guideUrl(options()))
+      refresh()
+      for (const type of ['pointerenter', 'pointerdown', 'focus', 'click', 'contextmenu']) el.addEventListener(type, refresh)
+    } else {
+      el.addEventListener('click', (e) => {
+        e.preventDefault()
+        open(options())
+      })
+    }
   })
 }
 

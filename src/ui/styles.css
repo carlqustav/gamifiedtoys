@@ -1,4 +1,4 @@
-/* Toy guide UI. Plain CSS; the guide runs inside its own iframe, so nothing here leaks into the store. */
+/* Toy guide UI. Plain CSS; the guide is a page of its own, so nothing here meets the store's styles. */
 :root {
   --gt-bg: #f4efe8;
   --gt-surface: #fffdf9;
@@ -41,6 +41,7 @@ button {
 }
 
 button:focus-visible,
+a:focus-visible,
 .gt-pill:focus-visible {
   outline: 3px solid var(--gt-hint);
   outline-offset: 2px;
@@ -64,8 +65,11 @@ button:focus-visible,
 }
 
 .gt-brand {
+  min-width: 0;
   font-size: 17px;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .gt-brand strong {
@@ -87,13 +91,16 @@ button:focus-visible,
 
 .gt-top-actions {
   display: flex;
+  flex: none;
   align-items: center;
   gap: 8px;
   margin-left: auto;
 }
 
+/* Back to the catalog, or (in the catalog) back to the product page: a button or a link. */
 .gt-back {
   display: inline-flex;
+  flex: none;
   align-items: center;
   gap: 2px;
   height: 40px;
@@ -102,7 +109,10 @@ button:focus-visible,
   border-radius: 999px;
   background: var(--gt-surface);
   box-shadow: var(--gt-shadow);
+  color: inherit;
   font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
 }
 
 .gt-swatches {
@@ -683,12 +693,24 @@ button:focus-visible,
     font-size: 16px;
   }
 
-  .gt-back span {
-    display: none;
+  /* In a build the back button shrinks to its arrow (its name stays for
+     screen readers). In the catalog it keeps its words and the brand gives
+     way: the catalog's own heading says what this is. */
+  .gt-back:not(.gt-leave) span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 
-  .gt-back {
+  .gt-back:not(.gt-leave) {
     padding: 0 10px;
+  }
+
+  .gt-leave + .gt-brand {
+    display: none;
   }
 }
 

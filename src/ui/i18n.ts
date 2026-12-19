@@ -32,8 +32,8 @@ const STRINGS = {
   pause: { tr: 'Duraklat', en: 'Pause' },
   replay: { tr: 'Adımı tekrar oynat', en: 'Replay step' },
   resetView: { tr: 'Görünümü sıfırla', en: 'Reset view' },
-  close: { tr: 'Kapat', en: 'Close' },
   back: { tr: 'Yapılar', en: 'Builds' },
+  leave: { tr: 'Ürüne dön', en: 'Back to product' },
   tip: { tr: 'İpucu', en: 'Tip' },
   safetyTitle: { tr: 'Güvenlik', en: 'Safety' },
   safety: {

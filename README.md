@@ -13,7 +13,7 @@ The first product is the **MODU Dreamer set**: 7 foam blocks, 18 pegs, 4 swirly 
   3. **Steps 1…N**: parts fly from the mat and slide into their holes. The target holes glow orange and dashed guides show the insertion path.
 
   Jumping any number of steps forward or back animates every step in between, in order: forward adds parts, back returns them to the mat. A click during an animation just changes the target. Autoplay, replay step, the keyboard (← → Home End, Space, R, Esc) and reduced motion are all supported.
-- **Languages**: Turkish and English, picked from the URL or the host page's `lang`.
+- **Languages**: Turkish and English, picked from the URL. The launcher passes on the store page's language.
 - **Colourways**: all four Dreamer colourways, picked from the URL or the store SKU.
 
 ## Commands
@@ -31,17 +31,22 @@ On this Windows machine, run Vitest from PowerShell. Started from Git Bash, it f
 
 ## Putting it on the store
 
-`dist/modu-dreamer.html` is the whole guide: about 975 kB, 302 kB gzipped, with no other requests. Host it anywhere, then on the product page add:
+`dist/modu-dreamer.html` is the whole guide: about 976 kB, 303 kB gzipped, with no other requests. Host it anywhere and link to it from the product page:
 
 ```html
 <script src="https://…/toy-guide-launcher.js" defer></script>
-<button data-toy-guide="https://…/modu-dreamer.html" data-toy-guide-sku="M-SET-DRE-BO-DG">3D Kurulum Rehberi</button>
+<a href="https://…/modu-dreamer.html" data-toy-guide data-toy-guide-sku="M-SET-DRE-BO-DG">3D Kurulum Rehberi</a>
 ```
 
-- **How it opens**: the 2 kB launcher opens the guide in a fullscreen iframe overlay. The guide's × button, Esc and the browser's Back button close it again, and the page underneath doesn't scroll while it is open.
-- **Options**: `data-toy-guide-colorway` and `data-toy-guide-build` are optional.
-- **Opening from script**: `ToyGuide.open({ src, lang, colorway, sku, build })` does the same.
-- **Why an iframe**: it keeps the guide and the store's CSS and scripts apart. The guide doesn't depend on what the store page is built with.
+- **How it opens**: the guide is a page of its own. The link opens it in the same tab, like any other link. Nothing goes fullscreen and nothing is laid over the store page.
+- **What the launcher does**: the 1 kB launcher completes the link's address with the store page's language, the colourway or SKU, and `return`, the address of the product page itself. Without the launcher the link still works, in the default colourway.
+- **Back to the product**: the catalog has a **‹ Ürüne dön** button.
+  - When the shopper came from the product page, it goes back through the browser history, so the page comes back as they left it.
+  - Otherwise, for example in a new tab, it opens the `return` page.
+  - A `return` that isn't on hupalupa.store or the guide's own site is ignored. With nowhere to go back to, the button is left out.
+- **The browser's Back button**: in a build it returns to the catalog, and from there to the product page.
+- **Options**: `data-toy-guide-colorway` and `data-toy-guide-build` are optional. `data-toy-guide` may also hold the guide's address, for example on a `<button>`, which then goes to the guide when clicked.
+- **From script**: `ToyGuide.open({ src, lang, colorway, sku, build })` goes to the guide. `ToyGuide.guideUrl(…)` only returns its address.
 
 Guide URL parameters:
 
@@ -52,8 +57,7 @@ Guide URL parameters:
 | `sku` | Store supplier code, e.g. `M-SET-DRE-BO-DG`; read when `colorway` is absent |
 | `build` | Build id, e.g. `rocker` |
 | `step` | `0` opens Parts, `n` opens step n; leave it out to open on the Result slide |
-
-Inside an iframe, the close button sends `{ type: 'toy-guide:close' }` to the parent page.
+| `return` | The product page the back button leads to; only hupalupa.store or the guide's own site |
 
 ## How it is built
 
@@ -68,14 +72,15 @@ src/engine/        framework-free three.js engine, toy-agnostic
   minigame.ts      contract for future minigames (they run in this same 3D world)
 src/toys/modu/     MODU parts (dimensions, hole layouts, procedural meshes), colourways,
                    the 27-build catalog and the 10 authored builds
-src/ui/            React UI: catalog, builder, step bar, step card, i18n, styles
+src/ui/            React UI: catalog, builder, step bar, step card, i18n, styles,
+                   navigation (the way back to the product page)
 src/products/      one entry per product → one HTML file each
-src/launcher/      the store-side launcher
-tests/             player, path and tray tests; validator for every authored build
+src/launcher/      the store-side launcher that completes the guide link
+tests/             player, path, tray and navigation tests; validator for every authored build
 scripts/           single-file build, snapshots, booklet renderer
 ```
 
-`BuildPlayer`, `path`, `tray` and `connections` are plain TypeScript, with no three.js and no DOM, and fully unit-tested.
+`BuildPlayer`, `path`, `tray`, `connections` and `navigation` are plain TypeScript, with no three.js and no DOM, and fully unit-tested.
 
 The UI uses React, bundled inside each HTML file.
 

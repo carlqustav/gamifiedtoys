@@ -178,6 +178,9 @@ a:focus-visible,
 .gt-catalog {
   flex: 1;
   overflow-y: auto;
+  /* Keep the scrollbar's room even when a short filtered list doesn't
+     scroll, or everything jumps sideways as the scrollbar comes and goes. */
+  scrollbar-gutter: stable;
   padding: 4px max(16px, env(safe-area-inset-right)) max(28px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
 }
 

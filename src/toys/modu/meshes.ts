@@ -1,15 +1,15 @@
-// Procedural three.js meshes for the MODU parts: soft-edged EPP foam blocks,
-// satin ABS pegs, foam wheels with plastic hubs, and twin-wheel swirly casters.
-// Geometry and materials are shared between instances; recolouring a
-// colourway only touches the shared materials.
+// Procedural three.js meshes for the MODU parts: soft-edged EPP foam blocks
+// with real holes, satin ABS pegs, foam wheels with plastic hubs, and
+// twin-wheel swirly casters. Geometry and materials are shared between
+// instances; recolouring a colourway only touches the shared materials.
 import {
+  BackSide,
   CanvasTexture,
   CircleGeometry,
-  Color,
   CylinderGeometry,
-  DoubleSide,
   DynamicDrawUsage,
   ExtrudeGeometry,
+  Float32BufferAttribute,
   Group,
   InstancedMesh,
   LatheGeometry,
@@ -30,6 +30,7 @@ import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
 import type { Colorway, HoleDef, PartType } from '../../engine/kit'
 import type { PartVisual, VisualFactory } from '../../engine/visuals'
 import { holeAxis } from '../../engine/assembly/connections'
+import { cutHoles, holeLining, shadeAt } from '../../engine/holes'
 import {
   BASE,
   baseUndersideY,
@@ -43,7 +44,7 @@ import {
 type P2 = readonly [number, number]
 
 export const HIGHLIGHT = '#ff7a2f'
-const HOLE_RADIUS = 1.65
+export const HOLE_RADIUS = 1.65
 
 /** Replace polygon corners by circular fillets. radii[i] applies to points[i]. */
 export function filletPolygon(points: readonly P2[], radii: readonly number[], segments = 5): P2[] {
@@ -234,15 +235,16 @@ function wheelHubProfile(): Vector2[] {
   return pts.map(([x, y]) => new Vector2(x, y))
 }
 
-function holeTexture(): CanvasTexture {
+/** Mark on a hole the current step uses: a bright ring, the hole still showing through the middle. */
+function markTexture(): CanvasTexture {
   const size = 64
   const canvas = document.createElement('canvas')
   canvas.width = canvas.height = size
   const ctx = canvas.getContext('2d')!
   const g = ctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2)
-  g.addColorStop(0, 'rgb(70,70,70)')
-  g.addColorStop(0.55, 'rgb(95,95,95)')
-  g.addColorStop(0.8, 'rgb(150,150,150)')
+  g.addColorStop(0, 'rgba(255,255,255,0.5)')
+  g.addColorStop(0.6, 'rgba(255,255,255,0.62)')
+  g.addColorStop(0.82, 'rgba(255,255,255,0.95)')
   g.addColorStop(0.93, 'rgb(255,255,255)')
   g.addColorStop(1, 'rgba(255,255,255,0)')
   ctx.fillStyle = g
@@ -254,12 +256,35 @@ function holeTexture(): CanvasTexture {
   return tex
 }
 
+/** A wheel hub's bore, seen from inside, shaded darker towards the middle. */
+function boreGeometry(radius: number, length: number): BufferGeometry {
+  const g = new CylinderGeometry(radius, radius, length, 24, 6, true)
+  const p = g.getAttribute('position')
+  const shade: number[] = []
+  for (let i = 0; i < p.count; i++) {
+    const s = shadeAt(length / 2 - Math.abs(p.getY(i)))
+    shade.push(s, s, s)
+  }
+  g.setAttribute('color', new Float32BufferAttribute(shade, 3))
+  return g
+}
+
 interface Materials {
   foam: MeshStandardMaterial
+  /** Inside of the holes: the foam colour, darkened by the lining's vertex colours. */
+  lining: MeshStandardMaterial
   plastic: MeshStandardMaterial
   rubber: MeshStandardMaterial
   bore: MeshStandardMaterial
-  hole: MeshBasicMaterial
+  mark: MeshBasicMaterial
+}
+
+/** What every block of one type shares. */
+interface BlockAssets {
+  geometry: BufferGeometry
+  /** The foam material with this block's openings cut out. */
+  material: MeshStandardMaterial
+  lining: BufferGeometry | null
 }
 
 const _m = new Matrix4()
@@ -286,70 +311,69 @@ function holeMatrix(h: HoleDef, out: Matrix4): Matrix4 {
 
 class BlockVisual implements PartVisual {
   readonly object: Group
-  private readonly decals: InstancedMesh | null
+  /** Orange marks on the holes the current step uses. */
+  private readonly marks: InstancedMesh | null
   private readonly holes: readonly HoleDef[]
-  private readonly factory: ModuMeshFactory
   private lit = new Set<string>()
 
-  constructor(factory: ModuMeshFactory, type: PartType, geometry: BufferGeometry, mats: Materials, discGeo: BufferGeometry) {
-    this.factory = factory
+  constructor(type: PartType, assets: BlockAssets, mats: Materials, disc: BufferGeometry) {
     this.holes = type.holes
     this.object = new Group()
     this.object.name = type.id
-    const body = new Mesh(geometry, mats.foam)
+    const body = new Mesh(assets.geometry, assets.material)
     body.castShadow = true
     body.receiveShadow = true
     this.object.add(body)
+    if (assets.lining) {
+      const lining = new Mesh(assets.lining, mats.lining)
+      lining.receiveShadow = true
+      this.object.add(lining)
+    }
     if (type.holes.length) {
-      const decals = new InstancedMesh(discGeo, mats.hole, type.holes.length)
-      decals.instanceMatrix.setUsage(DynamicDrawUsage)
-      type.holes.forEach((h, i) => decals.setMatrixAt(i, holeMatrix(h, _m)))
-      decals.renderOrder = 1
-      decals.frustumCulled = false
-      this.object.add(decals)
-      this.decals = decals
-      this.repaint()
-    } else this.decals = null
+      const marks = new InstancedMesh(disc, mats.mark, type.holes.length)
+      marks.instanceMatrix.setUsage(DynamicDrawUsage)
+      marks.count = 0
+      marks.renderOrder = 1
+      marks.frustumCulled = false
+      this.object.add(marks)
+      this.marks = marks
+    } else this.marks = null
   }
 
   setHighlighted(ids: ReadonlySet<string>): void {
+    if (!this.marks) return
     if (ids.size === this.lit.size && [...ids].every((id) => this.lit.has(id))) return
     this.lit = new Set(ids)
-    this.repaint()
-  }
-
-  repaint(): void {
-    if (!this.decals) return
-    const normal = this.factory.holeColor
-    const hi = this.factory.highlightColor
-    this.holes.forEach((h, i) => this.decals!.setColorAt(i, this.lit.has(h.id) ? hi : normal))
-    if (this.decals.instanceColor) this.decals.instanceColor.needsUpdate = true
+    let n = 0
+    for (const h of this.holes) if (ids.has(h.id)) this.marks.setMatrixAt(n++, holeMatrix(h, _m))
+    this.marks.count = n
+    this.marks.instanceMatrix.needsUpdate = true
   }
 
   dispose(): void {
-    this.decals?.dispose()
-    this.factory.forget(this)
+    this.marks?.dispose()
   }
 }
 
 export class ModuMeshFactory implements VisualFactory {
   private readonly geometries = new Map<string, BufferGeometry>()
+  private readonly blocks = new Map<string, BlockAssets>()
   private readonly mats: Materials
   private readonly disc: BufferGeometry
-  private readonly holeTex: CanvasTexture
-  private readonly blocks = new Set<BlockVisual>()
-  readonly holeColor = new Color()
-  readonly highlightColor = new Color(HIGHLIGHT)
+  private readonly markTex: CanvasTexture
 
   constructor(colorway: Colorway) {
-    this.holeTex = holeTexture()
+    this.markTex = markTexture()
+    const foam = { roughness: 0.93, metalness: 0, envMapIntensity: 0.8 }
     this.mats = {
-      foam: new MeshStandardMaterial({ roughness: 0.93, metalness: 0, envMapIntensity: 0.8 }),
+      foam: new MeshStandardMaterial(foam),
+      lining: new MeshStandardMaterial({ ...foam, vertexColors: true }),
       plastic: new MeshStandardMaterial({ roughness: 0.45, metalness: 0, envMapIntensity: 1 }),
       rubber: new MeshStandardMaterial({ color: '#2a2a2a', roughness: 0.65, metalness: 0 }),
-      bore: new MeshStandardMaterial({ color: '#3a3733', roughness: 0.9, metalness: 0, side: DoubleSide }),
-      hole: new MeshBasicMaterial({
-        map: this.holeTex,
+      bore: new MeshStandardMaterial({ roughness: 0.45, metalness: 0, envMapIntensity: 1, vertexColors: true, side: BackSide }),
+      mark: new MeshBasicMaterial({
+        map: this.markTex,
+        color: HIGHLIGHT,
         transparent: true,
         depthWrite: false,
         polygonOffset: true,
@@ -363,15 +387,23 @@ export class ModuMeshFactory implements VisualFactory {
   }
 
   setColorway(c: Colorway): void {
-    this.mats.foam.color.set(c.block)
+    for (const m of [this.mats.foam, this.mats.lining, ...[...this.blocks.values()].map((b) => b.material)]) m.color.set(c.block)
     this.mats.plastic.color.set(c.accent)
-    // Hole interiors: a deep shade of the foam colour.
-    this.holeColor.set(c.block).multiplyScalar(0.42)
-    for (const b of this.blocks) b.repaint()
+    this.mats.bore.color.set(c.accent)
   }
 
-  forget(b: BlockVisual): void {
-    this.blocks.delete(b)
+  private block(type: PartType): BlockAssets {
+    let b = this.blocks.get(type.id)
+    if (!b) {
+      const geometry = blockGeometry(type.id)
+      b = {
+        geometry,
+        material: cutHoles(this.mats.foam, type.holes, HOLE_RADIUS, type.id),
+        lining: type.holes.length ? holeLining(geometry, type.holes, HOLE_RADIUS) : null,
+      }
+      this.blocks.set(type.id, b)
+    }
+    return b
   }
 
   private geometry(id: string, make: () => BufferGeometry): BufferGeometry {
@@ -385,12 +417,8 @@ export class ModuMeshFactory implements VisualFactory {
 
   create(type: PartType): PartVisual {
     switch (type.kind) {
-      case 'block': {
-        const geo = this.geometry(type.id, () => blockGeometry(type.id))
-        const v = new BlockVisual(this, type, geo, this.mats, this.disc)
-        this.blocks.add(v)
-        return v
-      }
+      case 'block':
+        return new BlockVisual(type, this.block(type), this.mats, this.disc)
       case 'peg': {
         const geo = this.geometry(type.id, () => new LatheGeometry(pegProfile(type.span ?? [-5, 5]), 28))
         const mesh = new Mesh(geo, this.mats.plastic)
@@ -416,10 +444,7 @@ export class ModuMeshFactory implements VisualFactory {
       this.mats.foam,
     )
     const hub = new Mesh(this.geometry('wheelHub', () => smoothLathe(wheelHubProfile(), 32)), this.mats.plastic)
-    const bore = new Mesh(
-      this.geometry('wheelBore', () => new CylinderGeometry(PEG_RADIUS + 0.1, PEG_RADIUS + 0.1, WHEEL_THICKNESS + 0.3, 24, 1, true)),
-      this.mats.bore,
-    )
+    const bore = new Mesh(this.geometry('wheelBore', () => boreGeometry(PEG_RADIUS + 0.1, WHEEL_THICKNESS + 0.3)), this.mats.bore)
     for (const m of [foam, hub, bore]) {
       m.castShadow = true
       m.receiveShadow = true
@@ -487,8 +512,14 @@ export class ModuMeshFactory implements VisualFactory {
   dispose(): void {
     for (const g of this.geometries.values()) g.dispose()
     this.geometries.clear()
+    for (const b of this.blocks.values()) {
+      b.geometry.dispose()
+      b.material.dispose()
+      b.lining?.dispose()
+    }
+    this.blocks.clear()
     this.disc.dispose()
-    this.holeTex.dispose()
+    this.markTex.dispose()
     for (const m of Object.values(this.mats) as Material[]) m.dispose()
   }
 }

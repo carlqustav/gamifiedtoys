@@ -7,44 +7,14 @@ import { isAuthored, type Build, type Placement, type Text } from '../src/engine
 import { add, clamp01, cross, dist, dot, len, normalize, quatConj, rotate, scale, sub, type Vec3 } from '../src/engine/math'
 import { DREAMER_BUILDS } from '../src/toys/modu/builds/catalog'
 import { AUTHORED, makeDreamer } from '../src/toys/modu/dreamer'
-import {
-  BASE,
-  CASTER_HEIGHT,
-  CASTER_STEM,
-  DREAMER_INVENTORY,
-  DREAMER_PEGS_TOTAL,
-  PEG_RADIUS,
-  WHEEL_RADIUS,
-  WHEEL_THICKNESS,
-  baseUndersideY,
-} from '../src/toys/modu/parts'
+import { CASTER_HEIGHT, CASTER_STEM, DREAMER_INVENTORY, DREAMER_PEGS_TOTAL, PEG_RADIUS } from '../src/toys/modu/parts'
+import { inside } from './solids'
 
 const product = makeDreamer()
 const types = product.partTypes
 const builds = product.builds.filter(isAuthored) as Build[]
 
 const hasText = (t: Text | undefined) => !!t && t.tr.trim().length > 0 && t.en.trim().length > 0
-
-// ── Solid shapes, part-local, `inset` cm inside the surface ──────────────────
-function inside(type: string, p: Vec3, inset: number): boolean {
-  const [x, y, z] = p
-  switch (type) {
-    case 'square':
-      return Math.abs(x) < 10 - inset && Math.abs(y) < 5 - inset && Math.abs(z) < 10 - inset
-    case 'round':
-      return Math.abs(x) < 15 - inset && y > -5 + inset && Math.hypot(y + 5, z) < 10 - inset
-    case 'angle':
-      return Math.abs(z) < 10 - inset && Math.abs(y) < 5 - inset && x > -10 + inset && x < 5 - y - inset * Math.SQRT2
-    case 'base': {
-      const bottom = Math.abs(x) > BASE.plateauHalf ? BASE.height / 2 - BASE.wingThickness : baseUndersideY(x)
-      return Math.abs(x) < 25 - inset && Math.abs(z) < 15 - inset && y < 5 - inset && y > bottom + inset
-    }
-    case 'foamWheel':
-      return Math.abs(y) < WHEEL_THICKNESS / 2 - inset && Math.hypot(x, z) < WHEEL_RADIUS - inset
-    default:
-      return false
-  }
-}
 
 const toLocal = (part: Placement, w: Vec3): Vec3 => rotate(quatConj(part.pose.quat), sub(w, part.pose.pos))
 const toWorld = (part: Placement, l: Vec3): Vec3 => add(part.pose.pos, rotate(part.pose.quat, l))

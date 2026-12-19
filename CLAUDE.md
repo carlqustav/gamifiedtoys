@@ -42,6 +42,10 @@
 - **Studio look:**
   - The floor and the tray mat are unlit (`MeshBasicMaterial`, not tone-mapped), with `shadowCatcher()` layers on top. A lit near-white floor loses its shadows to tone mapping.
   - `LIGHTING` and the Burnt Orange swatch were calibrated by sampling rendered pixels against the store photos. Re-check colours after changing either.
+  - **Holes are real openings** (`holes.ts`), not painted decals; the owner rejected the old black dots.
+    - `cutHoles()` discards each opening in the block material's shader. `holeLining()` lines it with a tube in the block's colour that darkens with depth, plus a cap.
+    - The lining also has a collar just under the surface. The cut is decided once per pixel, so without the collar, antialiasing samples on the far rim show the background through the hollow block.
+    - Shadows still treat blocks as solid. Orange marks appear only on the holes the current step uses.
 
 ## Authoring builds (`src/toys/modu/builds`)
 

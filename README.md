@@ -68,6 +68,7 @@ src/engine/        framework-free three.js engine, toy-agnostic
   assembly/        BuildPlayer (step progress), path (tray → arc → insert), tray layout,
                    connections (which peg sits in which hole), AssemblyView (meshes, highlights, guides)
   Viewer.ts        renderer, studio floor with shadow layer, lights, orbit camera, render on demand
+  holes.ts         real holes: openings cut out in the block's material, lined in the block's colour
   thumbnails.ts    catalog thumbnails and part icons
   minigame.ts      contract for future minigames (they run in this same 3D world)
 src/toys/modu/     MODU parts (dimensions, hole layouts, procedural meshes), colourways,

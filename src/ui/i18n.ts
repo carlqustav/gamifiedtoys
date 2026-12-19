@@ -5,7 +5,6 @@ const STRINGS = {
   allBuilds: { tr: 'Tüm yapılar', en: 'All builds' },
   guideTitle: { tr: '3D Kurulum Rehberi', en: '3D Building Guide' },
   possibilities: { tr: '{n} farklı yapı', en: '{n} things to build' },
-  in3d: { tr: '3D', en: '3D' },
   soon: { tr: '3D yakında', en: '3D soon' },
   steps: { tr: '{n} adım', en: '{n} steps' },
   ages: { tr: '{a}–{b} yaş', en: 'Ages {a}–{b}' },

@@ -76,7 +76,7 @@ function BuildCard({ lang, build, thumb, game, onOpen }: CardProps) {
     >
       <span className="gt-thumb">
         {thumb ? <img src={thumb} alt="" /> : <span className="gt-thumb-empty" aria-hidden="true" />}
-        <span className={`gt-badge${ready ? ' is-3d' : ''}`}>{ready ? tr(lang, 'in3d') : tr(lang, 'soon')}</span>
+        {!ready && <span className="gt-badge">{tr(lang, 'soon')}</span>}
         {ready && game && (
           <span className="gt-badge gt-badge-game" title={tr(lang, 'minigame')}>
             <Icon name="game" size={18} />

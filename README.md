@@ -6,7 +6,7 @@ The first product is the **MODU Dreamer set**: 7 foam blocks, 18 pegs, 4 swirly 
 
 ## What the guide does
 
-- **Catalog**: all 27 builds with rendered thumbnails, filters, ages, build time and step count. A build with a mini game has a second badge of its own, a game controller, in the corner opposite "3D" and with the same outlined border.
+- **Catalog**: all 27 builds with rendered thumbnails, filters, ages, build time and step count. A build with a mini game has a game-controller tag in the corner of its card.
 - **Builder**, one build at a time, as slides: step pills along the bottom; on the 3D view, the previous and next step on its sides, autoplay in its bottom-left corner and "reset view" in its bottom-right corner. On a wide screen the stage is capped, so these controls stay close together around the build:
   1. **Result** (★): the finished build on a turntable, with a description, the booklet tip, a safety note for swirly-wheel builds, **Start building**, and the build's mini game: **Living Room Drift** on the four builds that ride on swirly wheels (Scooter Board, Wheely Cart, Swirly Ride and Long Ride) and **Balance Tower** on the Balance Board (see below). Other builds show the button marked "soon".
   2. **Parts**: everything the build needs, laid out on a mat in front of it.

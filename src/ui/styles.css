@@ -297,13 +297,7 @@ a:focus-visible,
   font-weight: 700;
 }
 
-.gt-badge.is-3d {
-  background: var(--gt-primary);
-  color: var(--gt-primary-ink);
-}
-
-/* Builds with a mini game: a badge of its own, a game controller in the
-   opposite corner from "3D". */
+/* Builds with a mini game: a game controller in the card's top corner. */
 .gt-badge.gt-badge-game {
   left: auto;
   right: 8px;
@@ -996,7 +990,8 @@ a:focus-visible,
   background: #fff;
 }
 
-/* Tags like the store's "YENİ": "3D" in one top corner, the game controller in the other, with the same border. */
+/* Tags like the store's "YENİ": "Soon" (a build without 3D steps yet) in one
+   top corner, the game controller in the other. */
 .gt-badge {
   top: 15px;
   left: 15px;
@@ -1010,12 +1005,6 @@ a:focus-visible,
   font-weight: 500;
   line-height: 23px;
   text-transform: uppercase;
-}
-
-.gt-badge.is-3d {
-  border-color: var(--gt-store-tag);
-  background: #fff;
-  color: var(--gt-store-tag);
 }
 
 .gt-badge.gt-badge-game {

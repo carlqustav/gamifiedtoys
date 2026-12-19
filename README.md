@@ -21,7 +21,7 @@ The first product is the **MODU Dreamer set**: 7 foam blocks, 18 pegs, 4 swirly 
 The mini game of the two builds on swirly wheels, Scooter Board and Long Ride. The finished build drifts round a living room seen from above, in the guide's own 3D scene.
 
 - **The room** is new every round: a loop of straights and rounded bends, lined with cushions, book stacks and toy blocks, with a sofa, TV, shelf, armchairs, plants, a rug and a coffee table placed wherever they clear the track. It is all drawn from boxes, cylinders and canvas textures, so it adds no download.
-- **Driving**: the car drives itself. Steer with the ◀ ▶ buttons on screen, or the ← → keys (A and D work too). Holding a turn swings the tail out; the swirly wheels swivel into the slide and leave skid marks.
+- **Driving**: the car drives itself. Steer with the ◀ ▶ buttons on screen, or the ← → keys (A and D work too). The buttons are arcade-style domes in the product's block colour (`--gt-block`), or the store theme's secondary teal `#51a1a1` (`--gt-secondary`) when there is none; pale colourways get a dark arrow. Holding a turn swings the tail out; the swirly wheels swivel into the slide and leave skid marks.
 - **Scoring**:
   - A drift earns points as it goes, and the longer it lasts, the higher its multiplier (×1, plus 1 every 1.2 s, up to ×9).
   - Points are saved when the drift ends.

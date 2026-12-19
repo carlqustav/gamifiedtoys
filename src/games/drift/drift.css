@@ -7,6 +7,7 @@
   --dg-primary: var(--gt-primary, #f5be49);
   --dg-primary-deep: var(--gt-primary-deep, #e7a92b);
   --dg-primary-ink: var(--gt-primary-ink, #3a2a05);
+  --dg-secondary: var(--gt-secondary, #51a1a1);
   --dg-shadow: var(--gt-shadow, 0 6px 24px rgba(68, 48, 28, 0.1), 0 1px 3px rgba(68, 48, 28, 0.08));
   position: absolute;
   inset: 0;
@@ -228,24 +229,87 @@
   justify-content: space-between;
 }
 
+/* Arcade buttons: a dome in the product's colour (the store theme's
+   secondary teal when there is none) in a dark bezel. Held down, the dome
+   sinks into the bezel. */
 .dg-steer-btn {
-  width: 88px;
-  height: 88px;
-  background: rgba(255, 253, 249, 0.9);
+  --b: var(--gt-block, var(--dg-secondary));
+  --b-dark: rgba(20, 12, 6, 0.55);
+  --b-light: rgba(255, 255, 255, 0.55);
+  --lift: 6px;
+  position: relative;
+  width: 92px;
+  height: 92px;
+  background: radial-gradient(circle at 50% 30%, #4b433c, #1e1915 72%);
+  box-shadow:
+    0 6px 16px rgba(30, 20, 10, 0.35),
+    inset 0 2px 0 rgba(255, 255, 255, 0.14),
+    inset 0 -2px 4px rgba(0, 0, 0, 0.5);
+  color: #fff;
   touch-action: none;
-  transition: transform 0.08s, background-color 0.08s;
 }
 
-.dg-steer-btn.dg-on {
-  background: var(--dg-primary);
-  transform: scale(0.93);
+@supports (color: color-mix(in oklab, red, blue)) {
+  .dg-steer-btn {
+    --b-dark: color-mix(in oklab, var(--b) 60%, #140c06);
+    --b-light: color-mix(in oklab, var(--b) 45%, #fff);
+  }
+}
+
+/* Dark arrow on pale colours, white on the rest. */
+@supports (color: oklch(from red l c h)) {
+  .dg-steer-btn {
+    color: oklch(from var(--b) clamp(0.28, (0.74 - l) * 100, 1) 0 0);
+  }
+}
+
+.dg-steer-btn::before {
+  content: '';
+  position: absolute;
+  inset: 10px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 36% 28%, var(--b-light) 0 10%, var(--b) 46%, var(--b-dark) 100%);
+  box-shadow:
+    0 var(--lift) 0 var(--b-dark),
+    0 calc(var(--lift) + 3px) 6px rgba(0, 0, 0, 0.45),
+    inset 0 -4px 8px rgba(0, 0, 0, 0.18);
+  transform: translateY(calc(-1 * var(--lift)));
+  transition: transform 0.05s, box-shadow 0.05s;
+}
+
+.dg-steer-btn svg {
+  position: relative;
+  transform: translateY(calc(-1 * var(--lift)));
+  transition: transform 0.05s;
+  filter: drop-shadow(0 1px 0 rgba(0, 0, 0, 0.25));
+}
+
+.dg-steer-btn.dg-on::before {
+  transform: none;
+  box-shadow:
+    0 1px 0 var(--b-dark),
+    0 2px 3px rgba(0, 0, 0, 0.4),
+    inset 0 4px 8px rgba(0, 0, 0, 0.25);
+}
+
+.dg-steer-btn.dg-on svg {
+  transform: none;
 }
 
 @media (hover: hover) and (pointer: fine) {
   .dg-steer-btn {
-    width: 64px;
-    height: 64px;
-    opacity: 0.85;
+    --lift: 5px;
+    width: 76px;
+    height: 76px;
+  }
+
+  .dg-steer-btn::before {
+    inset: 8px;
+  }
+
+  .dg-steer-btn svg {
+    width: 46px;
+    height: 46px;
   }
 }
 

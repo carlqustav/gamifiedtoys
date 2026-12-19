@@ -8,6 +8,8 @@
   --gt-primary: #f5be49;
   --gt-primary-deep: #e7a92b;
   --gt-primary-ink: #3a2a05;
+  /* The store theme's secondary: the teal of its active tabs, badges and progress bars. */
+  --gt-secondary: #51a1a1;
   --gt-hint: #ff7a2f;
   --gt-radius: 18px;
   --gt-shadow: 0 6px 24px rgba(68, 48, 28, 0.1), 0 1px 3px rgba(68, 48, 28, 0.08);

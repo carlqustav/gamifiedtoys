@@ -402,14 +402,13 @@ a:focus-visible,
 }
 
 /* Buy: outlined like the store's header buttons, with their green offset. Not wired yet. */
-/* Outlined like the store's Back button: a thin black ring all round, with
-   the green offset on the right and bottom. (.gt-btn's later border: 0 would
-   drop the ring, leaving the top and left bare.) */
+/* No outline: the store's green offset, 2px on the right and bottom and a
+   hairline on the top and left. */
 .gt-btn.gt-buy {
-  border: 1px solid #000;
+  border: 0;
   background: #fff;
   color: #000;
-  box-shadow: 2px 0 0 0 var(--gt-store-green), 0 2px 0 0 var(--gt-store-green);
+  box-shadow: 0 0 0 1px var(--gt-store-green), 2px 0 0 1px var(--gt-store-green), 0 2px 0 1px var(--gt-store-green);
 }
 
 .gt-bottom .gt-btn {
@@ -880,7 +879,7 @@ a:focus-visible,
   .gt-card {
     justify-self: center;
     width: min(100% - 24px, 760px);
-    height: 160px;
+    height: 210px;
     margin: 10px 0 0;
     padding: 14px 20px;
   }
@@ -1335,5 +1334,99 @@ a:focus-visible,
   * {
     transition: none !important;
     scroll-behavior: auto !important;
+  }
+}
+
+/* Phones on their side: too short for the card under the view, so the card
+   takes a column on the right, from the header to the bottom, and the view
+   keeps the rest with the step pills centred under it. Last in the file, so it
+   wins over the wide-screen rules a landscape phone also meets. */
+@media (orientation: landscape) and (max-height: 560px) {
+  .gt-builder {
+    max-width: none;
+    padding: 0;
+    grid-template-columns: minmax(0, 1fr) minmax(240px, 38%);
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+
+  .gt-stage {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .gt-stepbar {
+    grid-column: 1;
+    grid-row: 2;
+    justify-content: center;
+    padding-top: 6px;
+    padding-bottom: max(8px, env(safe-area-inset-bottom));
+  }
+
+  .gt-pills-wrap,
+  .gt-pills {
+    flex: 0 1 auto;
+  }
+
+  .gt-card {
+    grid-column: 2;
+    grid-row: 1 / 3;
+    justify-self: stretch;
+    width: auto;
+    height: auto;
+    min-height: 0;
+    margin: 8px max(12px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) 0;
+    padding: 12px 16px;
+  }
+
+  .gt-card-title {
+    font-size: 17px;
+  }
+
+  .gt-controls {
+    left: 0;
+    width: 100%;
+    top: 0;
+    bottom: 0;
+    transform: none;
+  }
+
+  .gt-controls > .gt-bottom {
+    left: 8px;
+    right: 8px;
+    bottom: 6px;
+  }
+
+  .gt-side-prev {
+    left: max(8px, env(safe-area-inset-left));
+  }
+
+  .gt-side-next {
+    right: 8px;
+  }
+
+  /* Short labels on the bottom row, as on phones held upright. */
+  .gt-bottom .gt-btn {
+    padding: 0 12px;
+  }
+
+  .gt-start .gt-btn-short,
+  .gt-btn-play .gt-btn-short {
+    display: inline;
+  }
+
+  .gt-start .gt-btn-label,
+  .gt-buy .gt-btn-label,
+  .gt-btn-game .gt-btn-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .gt-builder.gt-playing {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
   }
 }

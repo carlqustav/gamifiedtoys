@@ -83,24 +83,24 @@ describe('drift scoring', () => {
     expect(s.multiplier).toBe(1)
   })
 
-  it('a lap banks mid-drift and the drift carries on with its multiplier', () => {
+  it('a lap banks nothing: the drift carries on with its points and multiplier', () => {
     const s = new DriftScore()
     for (let t = 0; t < MULT_EVERY * 2.2; t += DT) s.update(DT, 0.5, 240, 240)
     const mult = s.multiplier
-    const pending = s.pending
-    expect(s.lap()).toEqual({ type: 'bank', points: pending, multiplier: mult, reason: 'lap' })
+    const base = s.base
+    s.lap()
+    expect(s.banked).toBe(0)
     expect(s.active).toBe(true)
-    expect(s.pending).toBe(0)
+    expect(s.base).toBe(base)
     expect(s.multiplier).toBe(mult)
     s.update(DT, 0.5, 240, 240)
-    expect(s.pending).toBeGreaterThan(0)
+    expect(s.base).toBeGreaterThan(base)
   })
 
   it('every finished lap adds 0.5 to the bonus a chain is multiplied by', () => {
     const s = new DriftScore()
     expect(s.lapBonus).toBe(1)
-    // A lap without a drift banks nothing but still raises the bonus.
-    expect(s.lap()).toBeNull()
+    s.lap()
     s.lap()
     expect(s.lapBonus).toBe(1 + 2 * LAP_BONUS)
     for (let t = 0; t < MULT_EVERY * 1.5; t += DT) s.update(DT, 0.5, 240, 240)
@@ -108,11 +108,10 @@ describe('drift scoring', () => {
     expect(s.multiplier).toBe(2)
     expect(s.total).toBe(4)
     expect(s.pending).toBe(Math.round(base * 2 * 2))
-    // The chain that ends at the line banks at the bonus it was earned under.
-    const e = s.lap() as { points: number; multiplier: number }
-    expect(e.points).toBe(Math.round(base * 4))
-    expect(e.multiplier).toBe(4)
+    // A drift going over the line banks when it ends, at the raised bonus.
+    s.lap()
     expect(s.lapBonus).toBe(1 + 3 * LAP_BONUS)
+    expect(s.pending).toBe(Math.round(base * 2 * 2.5))
   })
 
   it('time up banks the drift in progress', () => {
@@ -444,21 +443,18 @@ describe('a round', () => {
     expect(new DriftGame(track, SIZE).reset()).toEqual([])
   })
 
-  it('a lap finished mid-drift banks it and the drift keeps its multiplier', () => {
+  it('a lap finished mid-drift banks nothing and the drift goes on', () => {
     const g = new DriftGame(track, SIZE, { countdown: 0 })
     // Drift with a slalom-ish autopilot until a lap ends during a drift.
     let found = false
     for (let t = 0; t < 60 && !found; t += DT) {
-      const before = g.score.multiplier
+      const before = { banked: g.score.banked, mult: g.score.multiplier, active: g.score.active }
       const evs = g.update(DT, autopilot(g, 90, 4))
-      const lap = evs.findIndex((e) => e.type === 'lap')
-      if (lap >= 0 && g.score.active) {
-        const bank = evs.slice(lap).find((e) => e.type === 'bank') as { reason: string } | undefined
-        if (bank) {
-          expect(bank.reason).toBe('lap')
-          expect(g.score.multiplier).toBeGreaterThanOrEqual(before)
-          found = true
-        }
+      if (before.active && g.score.active && evs.some((e) => e.type === 'lap')) {
+        expect(evs.some((e) => e.type === 'bank')).toBe(false)
+        expect(g.score.banked).toBe(before.banked)
+        expect(g.score.multiplier).toBeGreaterThanOrEqual(before.mult)
+        found = true
       }
     }
     expect(found).toBe(true)

@@ -13,8 +13,8 @@ export const DRIFT_TEXT = {
   howSteer: t('◀ ▶ düğmeleriyle ya da klavyede ← → tuşlarıyla dön.', 'Steer with the ◀ ▶ buttons, or the ← → keys.'),
   howDrift: t('Virajlarda kay: kayma uzadıkça çarpan büyür.', 'Slide round the bends: the longer the drift, the bigger the multiplier.'),
   howBank: t(
-    'Kayma bitince ya da tur tamamlanınca puanlar kaydedilir. Çarparsan o kaymanın puanı gider. Her tur çarpana ×0,5 ekler.',
-    'Points are saved when a drift ends or you finish a lap. Crash, and that drift’s points are lost. Every lap adds ×0.5 to the multiplier.',
+    'Kayma bitince puanlar kaydedilir. Çarparsan o kaymanın puanı gider. Her tamamlanan tur çarpana ×0,5 ekler.',
+    'Points are saved when a drift ends. Crash, and that drift’s points are lost. Every lap you finish adds ×0.5 to the multiplier.',
   ),
   howTrack: t(
     'Pist 8 şeklinde: ortadaki kavşaktan düz geç. Yerdeki kâğıtlardaki oklar yolu gösterir.',

@@ -2,11 +2,12 @@
 // - Drifting earns pending points; the longer a drift lasts, the higher its multiplier.
 // - Ending a drift banks the pending points (× multiplier).
 // - A crash throws away the pending points, but the game goes on.
-// - Finishing a lap banks the pending points mid-drift; a drift still going
-//   carries on as a new chain at once, keeping its multiplier.
 // - When time runs out, the drift in progress is banked.
-// - Every finished lap adds 0.5 to a lap bonus, so what a chain banks is
-//   base × drift multiplier × (1 + 0.5 × laps): finishing laps pays (owner's rule).
+// - Every finished lap adds 0.5 to a lap bonus, so what a drift banks is
+//   base × drift multiplier × (1 + 0.5 × laps): finishing laps pays (owner's
+//   rule). A lap banks nothing by itself (the owner dropped that when the lap
+//   bonus came in): a drift going over the line carries on, and banks when it
+//   ends, at the bonus of that moment.
 
 /** Below this slip the car is rolling, not drifting (radians, about 11°). */
 export const DRIFT_SLIP = 0.2
@@ -22,7 +23,7 @@ export const RATE = 100
 /** Each finished lap adds this to the lap bonus (from ×1). */
 export const LAP_BONUS = 0.5
 
-export type BankReason = 'drift' | 'lap' | 'time'
+export type BankReason = 'drift' | 'time'
 
 export type ScoreEvent =
   | { readonly type: 'drift' }
@@ -35,7 +36,7 @@ export class DriftScore {
   banked = 0
   /** Base points of the current chain, before the multiplier. */
   base = 0
-  /** Seconds of the current drift; carries over a lap. */
+  /** Seconds of the current drift. */
   driftTime = 0
   /** A drift is in progress (possibly within its grace time). */
   active = false
@@ -104,15 +105,9 @@ export class DriftScore {
     return was && lost > 0 ? { type: 'lost', points: lost } : null
   }
 
-  /**
-   * Finished a lap: bank the chain at the bonus it was earned under, keep
-   * drifting with the same multiplier, and raise the lap bonus from here on.
-   */
-  lap(): ScoreEvent | null {
-    const e = this.active ? this.bank('lap') : null
-    this.base = 0
+  /** Finished a lap: the lap bonus goes up; a drift in progress just goes on. */
+  lap(): void {
     this.laps++
-    return e
   }
 
   /** Time's up: bank whatever is going. */

@@ -189,6 +189,23 @@ const authored = DREAMER_BUILDS.filter((b) => AUTHORED[b.id])
   await ctx.close()
 }
 
+// ── 3b. Phone on its side: the card in a column on the right ────────────────
+{
+  const ctx = await browser.newContext({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 2, reducedMotion: 'reduce', isMobile: true, hasTouch: true })
+  const page = await ctx.newPage()
+  watch(page, 'landscape')
+  await page.goto(`${base}/modu-dreamer.html?lang=en&build=long-ride&step=3`)
+  await idle(page)
+  const box = await page.evaluate(() => {
+    // No named helpers in here (tsx would wrap them in __name).
+    const [stage, card, bar] = ['.gt-stage', '.gt-card', '.gt-stepbar'].map((q) => document.querySelector(q)!.getBoundingClientRect())
+    return { stageH: stage.height, cardLeft: card.left, stageRight: stage.right, barRight: bar.right }
+  })
+  if (!(box.stageH > 200 && box.cardLeft >= box.stageRight - 1 && box.barRight <= box.cardLeft + 1)) errors.push(`landscape: the card is not in a column beside the view: ${JSON.stringify(box)}`)
+  await shot(page, 'landscape-step3')
+  await ctx.close()
+}
+
 // ── 4. Store page → guide page → back ───────────────────────────────────────
 {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, reducedMotion: 'reduce' })

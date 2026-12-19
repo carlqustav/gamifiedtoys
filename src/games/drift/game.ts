@@ -268,8 +268,7 @@ export class DriftGame {
     if (lapped) {
       this.laps++
       events.push({ type: 'lap', lap: this.laps })
-      const e = this.score.lap()
-      if (e) events.push(e)
+      this.score.lap()
     }
 
     this.timeLeft -= dt

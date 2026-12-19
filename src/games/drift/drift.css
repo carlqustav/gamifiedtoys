@@ -244,7 +244,8 @@
   }
 }
 
-/* ◀ reset ▶, together at the bottom centre on every screen. */
+/* ◀ reset ▶, together at the bottom centre on phones held upright and on
+   desktops. */
 .dg-steer {
   position: absolute;
   left: 50%;
@@ -253,6 +254,17 @@
   align-items: center;
   gap: 18px;
   transform: translateX(-50%);
+}
+
+/* Phones on their side and tablets are held in both hands: ◀ and ▶ go to the
+   sides under the thumbs, reset stays in the middle. */
+@media (orientation: landscape) and (max-height: 560px), (pointer: coarse) and (min-width: 600px) and (min-height: 600px) {
+  .dg-steer {
+    left: max(20px, env(safe-area-inset-left));
+    right: max(20px, env(safe-area-inset-right));
+    justify-content: space-between;
+    transform: none;
+  }
 }
 
 .dg-steer[hidden] {

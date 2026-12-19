@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { DriftGame, type GameEvent } from '../src/games/drift/game'
+import { DriftGame, lobeMarks, type GameEvent } from '../src/games/drift/game'
 import { slipAngle, speedOf, stepCar, SWIRLY, type Car } from '../src/games/drift/physics'
 import { DRIFT_SLIP, DriftScore, GRACE, MAX_MULT, MULT_EVERY } from '../src/games/drift/score'
 import {
@@ -276,9 +276,9 @@ describe('a round', () => {
     const crash = evs.find((e) => e.type === 'crash') as { lost: number }
     expect(crash).toBeDefined()
     expect(g.score.pending).toBe(0)
-    // The car stays inside the corridor.
+    // The car stays inside the band of cushions.
     const at = g.where()
-    expect(Math.abs(at.d)).toBeLessThan(HALF_WIDTH)
+    expect(Math.abs(at.d)).toBeLessThan(HALF_WIDTH + EDGE_BAND)
   })
 
   it('a glancing touch slides along the cushions without a crash', () => {
@@ -308,6 +308,71 @@ describe('a round', () => {
       g.update(1 / 120, 0)
     }
     expect(g.laps).toBe(0)
+  })
+
+  it.each([2024, 13, 99])('seed %i: going round one lobe of the 8 again and again never makes a lap', (seed) => {
+    const t = generateTrack(seed)
+    const marks = lobeMarks(t)
+    expect(marks).toHaveLength(2)
+    const L = t.length
+    // Where the lane passes through the crossing: the lobes run between.
+    const passes = t.points
+      .map((p, i) => ({ d: Math.hypot(p[0] - t.crossing.x, p[1] - t.crossing.y), s: t.cum[i] }))
+      .filter((x) => x.d < 12)
+      .map((x) => x.s)
+    const s1 = Math.min(...passes)
+    const s2 = passes.find((s) => s - s1 > L / 4)!
+    for (const [from, to] of [
+      [s1, s2],
+      [s2, s1 + L],
+    ]) {
+      const g = new DriftGame(t, SIZE, { countdown: 0 })
+      // Drive the lobe, then turn straight back into it at the crossing, three times over.
+      for (let loop = 0; loop < 3; loop++) {
+        for (let s = from + 30; s < to - 30; s += 3) {
+          const { p, t: tan } = pointAt(t, s)
+          Object.assign(g.car, { x: p[0], y: p[1], heading: Math.atan2(tan[1], tan[0]), vx: tan[0] * 200, vy: tan[1] * 200 })
+          g.update(1 / 120, 0)
+        }
+      }
+      expect(g.laps).toBe(0)
+    }
+  })
+
+  it.each([2024, 13, 99, 5])('seed %i: the car hits the cushions, books and blocks where they are drawn', (seed) => {
+    const t = generateTrack(seed)
+    const size = { halfLength: 12, halfWidth: 8 }
+    let touched = 0
+    let clear = 0
+    for (const e of t.edges) {
+      // From the item towards the lane, square to its long side.
+      const ux = Math.cos(e.rot)
+      const uy = Math.sin(e.rot)
+      const at = locate(t, e.x, e.y)
+      const inward = -Math.sign(at.d)
+      const sx = -uy * Math.sign(-uy * at.n[0] * inward + ux * at.n[1] * inward)
+      const sy = ux * Math.sign(-uy * at.n[0] * inward + ux * at.n[1] * inward)
+      for (const gap of [-2, 2]) {
+        const off = e.d / 2 + size.halfWidth + gap
+        const car = { x: e.x + sx * off, y: e.y + sy * off, rot: e.rot, w: size.halfLength * 2, d: size.halfWidth * 2 }
+        // Only where nothing else is in the way.
+        if (t.edges.some((o) => o !== e && boxesOverlap(car, o, 4))) continue
+        const g = new DriftGame(t, size, { countdown: 0 })
+        g.phase = 'over'
+        Object.assign(g.car, { x: car.x, y: car.y, heading: e.rot, vx: 0, vy: 0 })
+        g.update(1 / 120, 0)
+        const moved = Math.hypot(g.car.x - car.x, g.car.y - car.y)
+        if (gap < 0) {
+          expect(moved).toBeGreaterThan(1.5)
+          touched++
+        } else {
+          expect(moved).toBe(0)
+          clear++
+        }
+      }
+    }
+    expect(touched).toBeGreaterThan(t.edges.length / 3)
+    expect(clear).toBeGreaterThan(t.edges.length / 3)
   })
 
   it('driving through the crossing follows the lane: one lap is one whole figure 8', () => {

@@ -18,14 +18,19 @@ import {
   Vector3,
   type Object3D,
 } from 'three'
+import type { Lang } from '../../engine/kit'
 import type { Minigame, MinigameContext, MinigameDef } from '../../engine/minigame'
+import { bestScore, saveScore } from '../../engine/scores'
 import type { PartVisual } from '../../engine/visuals'
 import { BalanceGame, BOARD_TOP, PIECE_H, PIVOT_Y, ROLL_RADIUS, SPAWN_Y, type BalanceEvent, type PieceKind } from './game'
 import { BalanceHud } from './hud'
 import { BALANCE_TEXT } from './text'
 
+/** Its best score is kept under this id, whichever build it was played on. */
+const GAME_ID = 'balance'
+
 export function balanceMinigame(build: string): MinigameDef {
-  return { build, title: BALANCE_TEXT.title, create: () => new BalanceMinigame() }
+  return { id: GAME_ID, build, title: BALANCE_TEXT.title, create: () => new BalanceMinigame() }
 }
 
 const FOV = 38
@@ -35,7 +40,6 @@ const ARENA_HALF = 72
 const PITCH = (8 * Math.PI) / 180
 const Z = new Vector3(0, 0, 1)
 const UP = new Vector3(0, 1, 0)
-const BEST_KEY = 'toyGuide.balance.best.'
 const GRAVITY = 980
 /** The angle block turns its slope towards the camera, so all blocks show a 10 cm tall front. */
 const KIND_QUAT: Readonly<Record<PieceKind, Quaternion>> = {
@@ -155,7 +159,11 @@ class BalanceMinigame implements Minigame {
     this.unhook = viewer.addHook((dt) => this.frame(dt))
     this.newRound()
     this.stage = 'intro'
-    this.hud.intro(() => this.play())
+    this.hud.intro(() => this.play(), bestScore(GAME_ID))
+  }
+
+  setLang(lang: Lang): void {
+    this.hud?.setLang(lang)
   }
 
   stop(): void {
@@ -474,17 +482,10 @@ class BalanceMinigame implements Minigame {
 
   private showEnd(): void {
     const g = this.game!
-    const id = this.ctx!.build.id
-    let previous = 0
-    try {
-      previous = Number(localStorage.getItem(BEST_KEY + id)) || 0
-      if (g.score > previous) localStorage.setItem(BEST_KEY + id, String(g.score))
-    } catch {
-      // Storage can be off (private mode); the best score is then this session's.
-    }
+    const { previous, best } = saveScore(GAME_ID, g.score)
     this.stage = 'end'
     this.hud!.end(
-      { score: g.score, best: Math.max(g.score, previous), previousBest: previous, caught: g.caught, rows: g.rows, spills: g.spills },
+      { score: g.score, best, previousBest: previous, caught: g.caught, rows: g.rows, spills: g.spills },
       Math.floor(Math.random() * 3) + this.rounds,
       () => this.again(),
       () => this.ctx?.exit(),

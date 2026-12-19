@@ -107,6 +107,8 @@ export interface Product {
   readonly bookletUrl?: string
   /** Games played with a finished build, in the same 3D scene (see minigame.ts). */
   readonly minigames?: readonly MinigameDef[]
+  /** A picture of each build (URL by build id) for the catalog; builds without one get a 3D render. */
+  readonly pictures?: Readonly<Record<string, string>>
 }
 
 export const isAuthored = (b: Build | BuildMeta): b is Build => 'steps' in b && 'parts' in b

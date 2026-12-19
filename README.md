@@ -6,15 +6,16 @@ The first product is the **MODU Dreamer set**: 7 foam blocks, 18 pegs, 4 swirly 
 
 ## What the guide does
 
-- **Catalog**: all 27 builds with rendered thumbnails, filters, ages, build time and step count. A build with a mini game has a game-controller tag in the corner of its card.
-- **Builder**, one build at a time, as slides: step pills along the bottom; on the 3D view, the previous and next step on its sides, autoplay in its bottom-left corner and "reset view" in its bottom-right corner. On a wide screen the stage is capped, so these controls stay close together around the build:
-  1. **Result** (★): the finished build on a turntable, with a description, the booklet tip, a safety note for swirly-wheel builds, **Start building**, and the build's mini game: **Living Room Drift** on the four builds that ride on swirly wheels (Scooter Board, Wheely Cart, Swirly Ride and Long Ride) and **Balance Tower** on the Balance Board (see below). Other builds show the button marked "soon".
+- **Catalog**: all 27 builds, each pictured by its official photo from MODU's booklet (cropped to one square size, see `npm run booklet-pictures`), with filters, ages, build time and step count. A build with a mini game has a black tag in the corner of its card with a game controller and the game's name.
+- **Builder**, one build at a time, as slides: step pills along the bottom; on the 3D view, the previous and next step (both yellow) on its sides, autoplay in its bottom-left corner and "reset view" in its bottom-right corner. The step card sits under the view, so the build stays in the middle on every screen. On a wide screen the controls stay in a band close round the build:
+  1. **Build** (a cube icon): the finished build on a turntable, with a description, the booklet tip and a safety note for swirly-wheel builds. Along the bottom of the view, **Start building** takes autoplay's corner, and the build's mini game sits in the middle, between it and reset view: **Living Room Drift** on the four builds that ride on swirly wheels (Scooter Board, Wheely Cart, Swirly Ride and Long Ride) and **Balance Tower** on the Balance Board (see below), with the game's best score on the button. Other builds show the button marked "soon". Previous from here goes to the last step.
   2. **Parts**: everything the build needs, laid out on a mat in front of it.
   3. **Steps 1…N**: parts fly from the mat and slide into their holes. The target holes glow orange and dashed guides show the insertion path.
 
   Jumping any number of steps forward or back animates every step in between, in order: forward adds parts, back returns them to the mat. A click during an animation just changes the target. Autoplay, replay step, the keyboard (← → Home End, Space, R, Esc) and reduced motion are all supported.
-- **Languages**: Turkish and English, picked from the URL. The launcher passes on the store page's language.
-- **Colourways**: all four Dreamer colourways, picked from the URL or the store SKU.
+- **Languages**: Turkish and English, picked from the URL. The launcher passes on the store page's language. Switching it during a game changes the game's words at once.
+- **Best scores** are kept per game, whichever build it was played on, in a small first-party cookie for a year (`gt_best_<game>`, `src/engine/scores.ts`; localStorage where cookies don't work).
+- **Colourways**: all four Dreamer colourways, picked from the URL or the store SKU. The blocks are EPP foam as in life: a satin finish with a soft sheen and a fine bead grain up close (`src/engine/foam.ts`), in colours checked against the booklet's photos.
 - **The store's look**: on every screen the guide wears hupalupa.store's theme, read off its live pages: white page, Quicksand in black, hairline #eee borders with 4px corners and no soft shadows, outlined tags like its "YENİ", round icon buttons with a black ring, black-ringed controls with a 2px coloured offset, teal buttons, and its four-colour stripe. From 992px the layout follows its desktop too: the 1170px container, a 38px page title, and four builds a row, as the store shows four products a row. Phones keep their own layout.
 
 ## Living Room Drift
@@ -23,16 +24,16 @@ The mini game of the four builds on swirly wheels: Scooter Board, Wheely Cart, S
 
 - **The room** is new every round: a figure 8 of straights and rounded bends, standing upright with one loop above the other (an 8, not an ∞, so it suits a phone held upright), crossing itself on a straight in the middle, lined with cushions, book stacks and toy blocks (none in the way at the crossing). Sheets of paper on the floor carry arrows drawn in crayon, as if by a child, pointing the way and into the bends ahead. The room is sized to the track, with a sofa, TV, shelf, armchairs, plants, a rug and a coffee table placed wherever they clear it. It is all drawn from boxes, cylinders and canvas textures, so it adds no download.
 - **The rider**: a flat cut-out gingerbread cookie sits on the build holding its handles (an icing outline, chocolate-chip eyes, an icing smile, gumdrop buttons, zigzag icing on the wrists and ankles). It leans into the turns, wobbles after a crash and cheers at each lap. Long Ride drives towards its handles' end, so the toddler faces the way it goes.
-- **Driving**: the car drives itself. Steer with the ◀ ▶ buttons on screen, or the ← → keys (A and D work too). The buttons are 90s arcade buttons, with a shallow concave cap for the finger, in the product's block colour (`--gt-block`), or the store theme's secondary teal `#51a1a1` (`--gt-secondary`) when there is none; pale colourways get a dark arrow. Holding a turn swings the tail out; the swirly wheels swivel into the slide and leave skid marks. Stuck? The ↻ button under ×, or R, puts the car back in the middle of its lane; a drift in progress is lost, but it is not a crash.
+- **Driving**: the car drives itself. Steer with the ◀ ▶ buttons on screen, or the ← → keys (A and D work too). The buttons are 90s arcade buttons, with a shallow concave cap for the finger, in the product's block colour (`--gt-block`), or the store theme's secondary teal `#51a1a1` (`--gt-secondary`) when there is none; pale colourways get a dark arrow. Holding a turn swings the tail out; the swirly wheels swivel into the slide and leave skid marks. Stuck? The ↻ arcade button between ◀ and ▶, or R, puts the car back in the middle of its lane; a drift in progress is lost, but it is not a crash. The three sit together at the bottom centre on every screen.
 - **Scoring**:
   - A drift earns points as it goes, and the longer it lasts, the higher its multiplier (×1, plus 1 every 1.2 s, up to ×9).
   - Points are saved when the drift ends.
-  - A crash (a real hit; brushing the cushions doesn't count) loses that drift's unsaved points. The round goes on.
+  - A crash (a real hit; brushing the cushions doesn't count) loses that drift's unsaved points. The round goes on. The car hits what it is seen to hit: every cushion, book stack and toy block is a box exactly as drawn, on the bends too. A hit's strength is the speed out of the lane, so sliding along a row of slightly turned cushions is a scrape.
   - Finishing a lap saves the points mid-drift; a drift still going carries on at once with its multiplier.
   - A round lasts one minute. When time runs out, the drift in progress is saved.
-- **Laps** follow the car along its own lane through the crossing, so a lap is the whole 8, and turning off at the crossing earns nothing.
-- **End screen**: "Bed time!", "Food time!" or "Bath time!", with the score, the best drift, laps, crashes and the best score on this device. **Play again** builds a new room. Pressing Play while the build is still flying in finishes it at once; **Back to the build** (or Esc) returns to the Result slide as it was.
-- **Camera**: the room is seen from above, following the car; wide screens see more of the room. The car is drawn between the 120 Hz physics steps, so it moves smoothly at any frame rate.
+- **Laps** follow the car along its own lane through the crossing. A lap passes the middle of one loop of the 8, then the middle of the other, then the line: going round one loop again and again, turning back into it at the crossing, never makes one.
+- **End screen**: "Bed time!", "Food time!" or "Bath time!", with the score, the best drift, laps, crashes and the game's best score (also on the start card). **Play again** builds a new room. Pressing Play while the build is still flying in finishes it at once; **Back to the build** (or Esc) returns to the Build slide as it was.
+- **Camera**: the room is seen from above, following the car; wide screens see more of the room. The sun's shadows cover the whole room from the start of a round. The car is drawn between the 120 Hz physics steps, so it moves smoothly at any frame rate.
 
 ## Balance Tower
 
@@ -43,7 +44,7 @@ The Balance Board's mini game, a first version to build on. The board (the round
 - **Catch the blocks**: a block sticks to the first thing it touches, the board or another block, even hanging over an edge. One on the board scores 10, one a row higher 20, and so on.
 - **Keep it level**: weight off-centre tips the board, more so as the stack grows. Dragging towards the low side swings the stack back. Tipped too far, the top block on the low side falls off and takes its points with it.
 - **Full rows clear**: a row covering the board from end to end disappears for 100 points, and what was above it drops down.
-- **Rounds** last one minute and end on the same "Bed time / Food time / Bath time" screen, with blocks caught, rows cleared, blocks dropped and the best score on this device.
+- **Rounds** last one minute and end on the same "Bed time / Food time / Bath time" screen, with blocks caught, rows cleared, blocks dropped and the game's best score.
 
 ## Commands
 
@@ -54,6 +55,7 @@ npm test           # unit tests and build validator (Vitest)
 npm run build      # typecheck, then dist/modu-dreamer.html, dist/toy-guide-launcher.js, dist/index.html
 npm run snapshots  # screenshots of the built guide in the installed Chrome (needs npm run build first)
 npm run booklet -- <booklet.pdf>   # render the booklet's pages to reference/ for authoring
+npm run booklet-pictures -- <booklet.pdf>   # crop each build's photo to src/toys/modu/pictures/
 ```
 
 On this Windows machine, run Vitest from PowerShell. Started from Git Bash, it fails with `Cannot read properties of undefined (reading 'config')`.
@@ -85,7 +87,7 @@ Guide URL parameters:
 | `colorway` | `bo-dg`, `db-sb`, `sg-hy` or `om-fg` |
 | `sku` | Store supplier code, e.g. `M-SET-DRE-BO-DG`; read when `colorway` is absent |
 | `build` | Build id, e.g. `rocker` |
-| `step` | `0` opens Parts, `n` opens step n; leave it out to open on the Result slide |
+| `step` | `0` opens Parts, `n` opens step n; leave it out to open on the Build slide |
 | `return` | The product page the back button leads to; only hupalupa.store or the guide's own site |
 
 ### GitHub Pages
@@ -106,7 +108,9 @@ src/engine/        framework-free three.js engine, toy-agnostic
                    connections (which peg sits in which hole), AssemblyView (meshes, highlights, guides)
   Viewer.ts        renderer, studio floor with shadow layer, lights, orbit camera, render on demand
   holes.ts         real holes: openings cut out in the block's material, lined in the block's colour
-  thumbnails.ts    catalog thumbnails and part icons
+  foam.ts          the foam material: satin sheen and a bead grain in the shader
+  scores.ts        best scores per game, in a cookie
+  thumbnails.ts    part icons, and catalog thumbnails for builds without a photo
   minigame.ts      contract for minigames: they run in this same 3D world and put it back when they stop
 src/games/drift/   Living Room Drift: figure-8 track and room generator, gingerbread rider, car physics, scoring and the round
                    (plain TypeScript), the room's meshes, the HUD, and the Minigame that ties them
@@ -114,13 +118,14 @@ src/games/drift/   Living Room Drift: figure-8 track and room generator, gingerb
 src/games/balance/ Balance Tower: the round (plain TypeScript), its HUD (sharing the drift game's styles) and its Minigame
 src/icons.ts       UI icons: Material Symbols Rounded, like the store's own (see below)
 src/toys/modu/     MODU parts (dimensions, hole layouts, procedural meshes), colourways,
-                   the 27-build catalog, the 27 authored builds, and which builds have games
+                   the 27-build catalog, the 27 authored builds, which builds have games,
+                   and pictures/: each build's booklet photo, cropped (WebP)
 src/ui/            React UI: catalog, builder, step bar, step card, i18n, styles,
                    navigation (the way back to the product page)
 src/products/      one entry per product → one HTML file each
 src/launcher/      the store-side launcher that completes the guide link
 tests/             player, path, tray, navigation, drift-game and balance-game tests; validator for every authored build
-scripts/           single-file build, snapshots, booklet renderer
+scripts/           single-file build, snapshots, booklet renderer, booklet photo cropper
 ```
 
 `BuildPlayer`, `path`, `tray`, `connections`, `navigation` the drift game's track, physics, scoring and round, and the balance game's round are plain TypeScript, with no three.js and no DOM, and fully unit-tested.
@@ -152,7 +157,7 @@ Then run `npm run snapshots` and compare the screenshots with the booklet.
 
 ### Adding a minigame
 
-A game implements `Minigame` (`src/engine/minigame.ts`) under `src/games/<name>/`. It gets the live viewer, the assembled build and a HUD element, and when it stops it removes what it added and restores what it changed. List its `MinigameDef` in the toy's games (`src/toys/modu/games.ts`); the product entry passes them on as `minigames`, and the Result slide of that build then offers it. The games stay out of `dreamer.ts`, which scripts and tests load in Node.
+A game implements `Minigame` (`src/engine/minigame.ts`) under `src/games/<name>/`. It gets the live viewer, the assembled build and a HUD element, and when it stops it removes what it added and restores what it changed. List its `MinigameDef` in the toy's games (`src/toys/modu/games.ts`); the product entry passes them on as `minigames`, and the Build slide of that build then offers it. Give it an `id` of its own: best scores are kept under it. The games stay out of `dreamer.ts`, which scripts and tests load in Node.
 
 ### Adding a product
 
@@ -165,5 +170,5 @@ Add the toy's parts and builds under `src/toys/<brand>/`, an entry `src/products
   - The exact peg and wheel dimensions are estimates.
   - The base's underside step is modelled as symmetric; MODU's drawing shows it slightly asymmetric.
 - **Booklet content**: build names, tips and play ideas paraphrase the booklet. Using MODU's material in production needs the distributor's OK.
-- **Thumbnails**: all thumbnails and 3D models are our own renders; no MODU photos are used.
+- **Pictures**: the catalog's card pictures are the official photos from MODU's booklet, used with the owner's OK and cropped to a square by `scripts/booklet-pictures.mts`. The 3D models and part icons are our own renders.
 - **Hosting**: GitHub Pages, deployed on every push to `main` (see above), once the repo is on GitHub.

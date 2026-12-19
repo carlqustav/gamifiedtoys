@@ -3,7 +3,7 @@
 // (DriftMinigame) feeds it time and steering and draws what it reports.
 import { type Car, type CarParams, slipAngle, speedOf, stepCar, SWIRLY } from './physics'
 import { DriftScore, type ScoreEvent } from './score'
-import { locate, locateNear, pointAt, type Track, type TrackPos } from './track'
+import { EDGE_BAND, locate, locateNear, pointAt, type Track, type TrackPos } from './track'
 
 export const ROUND_SECONDS = 60
 export const COUNTDOWN_SECONDS = 3
@@ -12,6 +12,37 @@ const CRASH_COOLDOWN = 0.8
 const SUBSTEP = 1 / 120
 /** Hitting the edge slower than this (cm/s, into it) is a scrape along the cushions, not a crash. */
 export const CRASH_SPEED = 80
+/** An edge item as a box for collisions: centre, unit axis along the track, half-sizes, reach. */
+interface Solid {
+  readonly x: number
+  readonly y: number
+  readonly ux: number
+  readonly uy: number
+  readonly hw: number
+  readonly hd: number
+  readonly reach: number
+}
+
+/**
+ * Checkpoints of a lap: the middle of each lobe of the 8 (arc lengths, in
+ * race order). The centreline goes through the crossing twice; each lobe
+ * runs from one pass to the other.
+ */
+export function lobeMarks(track: Track): number[] {
+  const { points, cum, length: L, crossing } = track
+  const far = (i: number) => Math.hypot(points[i][0] - crossing.x, points[i][1] - crossing.y)
+  let a = 0
+  for (let i = 1; i < points.length; i++) if (far(i) < far(a)) a = i
+  let b = -1
+  for (let i = 0; i < points.length; i++) {
+    const along = Math.abs(cum[i] - cum[a])
+    if (Math.min(along, L - along) < L / 4) continue
+    if (b < 0 || far(i) < far(b)) b = i
+  }
+  const [s1, s2] = [cum[a], cum[b]].sort((x, y) => x - y)
+  return [(s1 + s2) / 2, ((s1 + s2 + L) / 2) % L].sort((x, y) => x - y)
+}
+
 /** The car starts this far behind the start line (cm). */
 const START_BACK = 45
 
@@ -55,6 +86,9 @@ export class DriftGame {
   crashes = 0
   /** Distance driven along the track in the race direction (unwrapped). */
   progress: number
+  /** Checkpoints of a lap (lobeMarks), and the next one to pass. Past the last, the line counts the lap. */
+  private readonly marks: readonly number[]
+  private nextMark = 0
   /** Smoothed steering actually applied, -1..1. */
   steer = 0
   /** Arc length of the car's place on the track, followed lane by lane through the crossing. */
@@ -63,6 +97,8 @@ export class DriftGame {
   private acc = 0
   /** The car before the last physics step, for drawing between steps. */
   private readonly prev: Car
+  /** The cushions, books and blocks, as the boxes they are drawn as. */
+  private readonly solids: readonly Solid[]
 
   constructor(track: Track, size: CarSize, opts: GameOptions = {}) {
     this.track = track
@@ -76,6 +112,16 @@ export class DriftGame {
     this.prev = { ...this.car }
     this.lastS = locate(track, p[0], p[1]).s
     this.progress = -START_BACK
+    this.marks = lobeMarks(track)
+    this.solids = track.edges.map((e) => ({
+      x: e.x,
+      y: e.y,
+      ux: Math.cos(e.rot),
+      uy: Math.sin(e.rot),
+      hw: e.w / 2,
+      hd: e.d / 2,
+      reach: Math.hypot(e.w, e.d) / 2,
+    }))
     if (this.countdown <= 0) this.phase = 'running'
   }
 
@@ -186,10 +232,13 @@ export class DriftGame {
       events.push({ type: 'crash', lost: lost?.points ?? 0, x: this.car.x, y: this.car.y })
     }
 
-    // Laps: unwrap arc length; a lap is a whole track length of forward progress.
-    // Follow the car along its own lane; if it has left it (turned off at
-    // the crossing), pick it up wherever it is now without counting the jump.
+    // Laps. Follow the car along its own lane; if it has left it (turned off
+    // at the crossing), pick it up wherever it is now without counting the
+    // jump. A lap is the middle of one lobe, the middle of the other, then
+    // the line, in that order: going round one lobe again and again (turning
+    // back into it at the crossing) never makes one.
     const L = this.track.length
+    const before = this.lastS
     let at = this.where()
     let ds = 0
     if (Math.abs(at.d) > this.track.halfWidth + 30) {
@@ -201,10 +250,22 @@ export class DriftGame {
     }
     this.lastS = at.s
     this.progress += ds
+    let lapped = false
+    if (ds > 0) {
+      const passes = (mark: number) => {
+        const d = (((mark - before) % L) + L) % L
+        return d > 0 && d <= ds
+      }
+      while (this.nextMark < this.marks.length && passes(this.marks[this.nextMark])) this.nextMark++
+      if (this.nextMark === this.marks.length && passes(0)) {
+        this.nextMark = 0
+        lapped = true
+      }
+    }
 
     if (!running) return
     events.push(...this.score.update(dt, this.slip, this.speed, this.params.speed))
-    while (this.progress >= (this.laps + 1) * L) {
+    if (lapped) {
       this.laps++
       events.push({ type: 'lap', lap: this.laps })
       const e = this.score.lap()
@@ -222,19 +283,54 @@ export class DriftGame {
   }
 
   /**
-   * Keep the car's footprint inside the corridor. A glancing touch slides it
-   * along the soft edge; a real hit is a crash: the car bounces back, loses
-   * most of its speed and turns towards the race direction.
+   * The car's footprint against what lines the track: each cushion, book
+   * stack and toy block is a box, exactly as it is drawn, so the car hits
+   * what it is seen to hit, on bends too. Behind them, the outer edge of
+   * their band holds the car where items were left out (by the crossing).
+   * A glancing touch slides the car along; a real hit is a crash: the car
+   * bounces back, loses most of its speed and turns towards the race.
    */
   private collide(): 'crash' | 'scrape' | null {
     const c = this.car
     const { halfLength: hl, halfWidth: hw } = this.size
     const fx = Math.cos(c.heading)
     const fy = Math.sin(c.heading)
-    const limit = this.track.halfWidth
     let worst = 0
     let nx = 0
     let ny = 0
+
+    // Boxes: overlapping on all four separating axes is a touch. The way
+    // out is always square to the item's long side, back into the lane: the
+    // items stand in a row, so a car sliding along it must not catch on the
+    // end of the next one (a step of a few cm) as if it hit a wall head on.
+    const reach = Math.hypot(hl, hw)
+    for (const o of this.solids) {
+      const dx = o.x - c.x
+      const dy = o.y - c.y
+      if (Math.abs(dx) > reach + o.reach || Math.abs(dy) > reach + o.reach) continue
+      let depth = 0
+      for (const [lx, ly] of [
+        [fx, fy],
+        [-fy, fx],
+        [o.ux, o.uy],
+        [-o.uy, o.ux],
+      ]) {
+        const rc = hl * Math.abs(fx * lx + fy * ly) + hw * Math.abs(-fy * lx + fx * ly)
+        const ro = o.hw * Math.abs(o.ux * lx + o.uy * ly) + o.hd * Math.abs(-o.uy * lx + o.ux * ly)
+        depth = rc + ro - Math.abs(dx * lx + dy * ly)
+        if (depth <= 0) break
+      }
+      // The last axis tried is the item's short one: that overlap is the push.
+      if (depth > worst) {
+        worst = depth
+        const sgn = -o.uy * dx + o.ux * dy >= 0 ? 1 : -1
+        nx = -o.uy * sgn
+        ny = o.ux * sgn
+      }
+    }
+
+    // The band's outer edge.
+    const limit = this.track.halfWidth + EDGE_BAND
     for (const [u, v] of [
       [hl, hw],
       [hl, -hw],
@@ -254,28 +350,33 @@ export class DriftGame {
     }
     if (worst <= 0) return null
 
-    // Push back inside.
+    // Push back out.
     c.x -= nx * (worst + 0.5)
     c.y -= ny * (worst + 0.5)
-    const vn = c.vx * nx + c.vy * ny
+    // How hard it hit: the speed out of the lane, across the track. An item
+    // stands a little turned, and sliding along the row past it is a scrape.
+    const lane = this.where()
+    const side = nx * lane.n[0] + ny * lane.n[1] >= 0 ? 1 : -1
+    const ox = lane.n[0] * side
+    const oy = lane.n[1] * side
+    const vn = c.vx * ox + c.vy * oy
     if (vn < this.crashSpeed) {
       // Glancing: slide along the edge.
       if (vn > 0) {
-        c.vx -= vn * nx
-        c.vy -= vn * ny
+        c.vx -= vn * ox
+        c.vy -= vn * oy
       }
       c.vx *= 0.99
       c.vy *= 0.99
       return 'scrape'
     }
     // Bounce off, lose speed.
-    c.vx -= 1.3 * vn * nx
-    c.vy -= 1.3 * vn * ny
+    c.vx -= 1.3 * vn * ox
+    c.vy -= 1.3 * vn * oy
     c.vx *= 0.45
     c.vy *= 0.45
     // Turn the nose back towards the race direction.
-    const at = this.where()
-    const want = Math.atan2(at.t[1], at.t[0])
+    const want = Math.atan2(lane.t[1], lane.t[0])
     let da = want - c.heading
     da = Math.atan2(Math.sin(da), Math.cos(da))
     c.heading += da * 0.5

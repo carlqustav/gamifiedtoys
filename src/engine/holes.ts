@@ -48,14 +48,21 @@ export function rimReach(h: HoleDef, radius: number): number {
 
 /**
  * A copy of `material` with the openings of `holes` cut out of the surface.
- * `key` names the hole set, so each set compiles its own shader.
+ * `key` names the hole set, so each set compiles its own shader. The
+ * material's own shader changes (the foam grain, see foam.ts) come along:
+ * clone() leaves them behind.
  */
 export function cutHoles(material: MeshStandardMaterial, holes: readonly HoleDef[], radius: number, key: string): MeshStandardMaterial {
   const cut = material.clone()
+  const own = material.onBeforeCompile
+  const ownKey = material.customProgramCacheKey()
+  cut.onBeforeCompile = own
+  cut.customProgramCacheKey = () => ownKey
   if (!holes.length) return cut
   const centres = holes.map((h) => new Vector4(h.pos[0], h.pos[1], h.pos[2], rimReach(h, radius)))
   const axes = holes.map((h) => new Vector3(...holeAxis(h)).normalize())
-  cut.onBeforeCompile = (shader) => {
+  cut.onBeforeCompile = (shader, renderer) => {
+    own.call(cut, shader, renderer)
     shader.uniforms.holeP = { value: centres }
     shader.uniforms.holeA = { value: axes }
     shader.vertexShader =
@@ -76,7 +83,7 @@ export function cutHoles(material: MeshStandardMaterial, holes: readonly HoleDef
         ].join('\n'),
       )
   }
-  cut.customProgramCacheKey = () => `cut-holes:${key}:${holes.length}`
+  cut.customProgramCacheKey = () => `cut-holes:${key}:${holes.length}:${ownKey}`
   return cut
 }
 

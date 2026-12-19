@@ -27,11 +27,15 @@ export interface MinigameContext {
 
 export interface Minigame {
   start(ctx: MinigameContext): void
+  /** The guide's language changed mid-game: say everything again in it. */
+  setLang(lang: Lang): void
   /** Undo everything start() and play changed. */
   stop(): void
 }
 
 export interface MinigameDef {
+  /** The game, shared by every build it runs on: its best score is kept under this id (see scores.ts). */
+  readonly id: string
   /** Build id the game belongs to. */
   readonly build: string
   readonly title: Text

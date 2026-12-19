@@ -2,12 +2,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AssemblyView } from '../engine/assembly/AssemblyView'
 import { BuildPlayer } from '../engine/assembly/BuildPlayer'
 import type { Build, Colorway, Lang, Product } from '../engine/kit'
+import type { Minigame } from '../engine/minigame'
+import { bestScore } from '../engine/scores'
 import { Viewer } from '../engine/Viewer'
 import type { VisualFactory } from '../engine/visuals'
 import { tr } from './i18n'
 import { Icon } from './Icon'
 import { builtSteps, FINISHED, PARTS, slideOfStep, stepOfSlide } from './slides'
-import { AutoButton, SideNav, StepBar } from './StepBar'
+import { AutoButton, GameButton, SideNav, StartButton, StepBar } from './StepBar'
 import { StepCard } from './StepCard'
 
 interface Engine {
@@ -57,6 +59,7 @@ export function BuilderView(props: BuilderViewProps) {
   const [playing, setPlaying] = useState(false)
   /** While a game runs it owns the scene: the guide neither poses parts nor takes keys. */
   const playingRef = useRef(false)
+  const running = useRef<Minigame | null>(null)
   const hudRef = useRef<HTMLDivElement>(null)
 
   slideRef.current = slide
@@ -74,18 +77,24 @@ export function BuilderView(props: BuilderViewProps) {
     e.assembly.sync(e.player, { hints: false, mat: false })
     const g = game.create()
     g.start({ viewer: e.viewer, assembly: e.assembly, build, lang, hud, exit: () => setPlaying(false) })
+    running.current = g
     ;(window as unknown as { __toyGuide?: Record<string, unknown> }).__toyGuide!.game = g
     return () => {
       g.stop()
+      running.current = null
       playingRef.current = false
       delete (window as unknown as { __toyGuide?: Record<string, unknown> }).__toyGuide?.game
       // Back to the turntable, from wherever the game left the camera.
       e.viewer.frame(e.assembly.buildBounds, { margin: 1.15, turntable: true, instant: true })
       e.viewer.setAutoRotate(!reduced, 1.1)
     }
-    // Language and motion changes apply to the next round, not this one.
+    // The language reaches a running game below; motion changes apply to the next one.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [playing, game, build])
+
+  useEffect(() => {
+    running.current?.setLang(lang)
+  }, [lang])
 
   // Engine lifetime: one viewer per opened build.
   useEffect(() => {
@@ -202,7 +211,7 @@ export function BuilderView(props: BuilderViewProps) {
       if (ev.target instanceof HTMLElement && ev.target.closest('input, textarea, select')) return
       const cur = slideRef.current
       if (ev.key === 'ArrowRight') go(cur === N + 1 ? FINISHED : cur + 1)
-      else if (ev.key === 'ArrowLeft') go(cur - 1)
+      else if (ev.key === 'ArrowLeft') go(cur === FINISHED ? N + 1 : cur - 1)
       else if (ev.key === 'Home') go(FINISHED)
       else if (ev.key === 'End') go(N + 1)
       else if (ev.key === ' ' && !(ev.target instanceof HTMLButtonElement)) setAuto((a) => !a)
@@ -236,10 +245,28 @@ export function BuilderView(props: BuilderViewProps) {
         {noWebgl && <div className="gt-nowebgl">{tr(lang, 'noWebgl')}</div>}
         {/* Everything that steers the build, kept together round it. */}
         <div className="gt-controls">
-          <AutoButton lang={lang} auto={auto} onToggle={() => setAuto((a) => !a)} />
-          <button type="button" className="gt-icon-btn gt-reset" onClick={resetView} title={tr(lang, 'resetView')} aria-label={tr(lang, 'resetView')}>
-            <Icon name="centerFocus" size={24} />
-          </button>
+          {/* Along the bottom: autoplay (on the build slide, Start building), the
+              game in the middle on the build slide, reset view. */}
+          <div className="gt-bottom">
+            {slide === FINISHED ? (
+              <StartButton lang={lang} onStart={() => go(PARTS)} />
+            ) : (
+              <AutoButton lang={lang} auto={auto} onToggle={() => setAuto((a) => !a)} />
+            )}
+            {slide === FINISHED ? (
+              <GameButton
+                lang={lang}
+                game={game}
+                onPlay={game && !noWebgl ? () => { setAuto(false); setPlaying(true) } : undefined}
+                best={game && !playing ? bestScore(game.id) : null}
+              />
+            ) : (
+              <span />
+            )}
+            <button type="button" className="gt-icon-btn gt-reset" onClick={resetView} title={tr(lang, 'resetView')} aria-label={tr(lang, 'resetView')}>
+              <Icon name="centerFocus" size={24} />
+            </button>
+          </div>
           <SideNav lang={lang} count={N} slide={slide} onGo={go} />
         </div>
         <div className="gt-game-hud" ref={hudRef} />
@@ -252,9 +279,6 @@ export function BuilderView(props: BuilderViewProps) {
         parts={slide === PARTS ? allParts : slide > PARTS ? stepParts.get(stepOfSlide(slide)!) ?? new Map() : new Map()}
         icons={props.partIcons}
         onReplay={slide > PARTS ? replay : undefined}
-        onStart={() => go(PARTS)}
-        game={game}
-        onPlay={game && !noWebgl ? () => { setAuto(false); setPlaying(true) } : undefined}
       />
       <StepBar lang={lang} count={N} slide={slide} onGo={go} />
     </div>

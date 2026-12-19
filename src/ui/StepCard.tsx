@@ -1,5 +1,4 @@
 import type { Build, Lang, Product } from '../engine/kit'
-import type { MinigameDef } from '../engine/minigame'
 import { ageLabel, timeLabel, tr } from './i18n'
 import { Icon } from './Icon'
 import { FINISHED, PARTS, stepOfSlide } from './slides'
@@ -13,15 +12,11 @@ interface Props {
   parts: ReadonlyMap<string, number>
   icons: Readonly<Record<string, string>>
   onReplay?: () => void
-  onStart: () => void
-  /** This build's game, if it has one. */
-  game?: MinigameDef
-  onPlay?: () => void
 }
 
 const KIND_ORDER = { block: 0, wheel: 1, caster: 2, peg: 3 } as const
 
-export function StepCard({ lang, build, product, slide, parts, icons, onReplay, onStart, game, onPlay }: Props) {
+export function StepCard({ lang, build, product, slide, parts, icons, onReplay }: Props) {
   const N = build.steps.length
   const isFinished = slide === FINISHED
   const isParts = slide === PARTS
@@ -57,32 +52,6 @@ export function StepCard({ lang, build, product, slide, parts, icons, onReplay, 
       {isFinished ? (
         <>
           <p className="gt-card-text gt-card-lead">{build.description[lang]}</p>
-          <div className="gt-actions">
-            <button type="button" className="gt-btn gt-btn-primary" onClick={onStart}>
-              {tr(lang, 'startBuilding')}
-              <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
-                <path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
-            </button>
-            {/* Games run in this same 3D scene (see engine/minigame.ts); builds without one show "Soon". */}
-            {game && onPlay ? (
-              <button type="button" className="gt-btn gt-btn-game gt-btn-play" onClick={onPlay}>
-                <Icon name="game" size={24} />
-                <span className="gt-btn-label">{game.title[lang]}</span>
-                <span className="gt-btn-short" aria-hidden="true">
-                  {tr(lang, 'play')}
-                </span>
-              </button>
-            ) : (
-              <button type="button" className="gt-btn gt-btn-game" disabled aria-describedby="gt-game-soon">
-                <Icon name="game" size={24} />
-                <span className="gt-btn-label">{tr(lang, 'minigame')}</span>
-                <span className="gt-soon" id="gt-game-soon">
-                  {tr(lang, 'minigameSoon')}
-                </span>
-              </button>
-            )}
-          </div>
         </>
       ) : (
         <h2 className="gt-card-title">{isParts ? tr(lang, 'partsTitle') : step!.text[lang]}</h2>

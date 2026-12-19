@@ -1,6 +1,7 @@
 // Balance Tower's HUD, in plain DOM over the canvas. It wears the drift game's
 // look (drift.css): timer, score, toasts, the arcade buttons, and the start
-// and end cards.
+// and end cards. Every word can be said again in another language mid-game
+// (setLang), the open card included.
 import type { Lang } from '../../engine/kit'
 import { iconSvg, type IconName } from '../../icons'
 import '../drift/drift.css'
@@ -41,7 +42,12 @@ export interface BalanceEndStats {
 
 export class BalanceHud {
   readonly root: HTMLElement
-  private readonly lang: Lang
+  private lang: Lang
+  /** Re-say each fixed label in the current language. */
+  private readonly relabel: Array<() => void> = []
+  /** Draw the open card again (after a language change). */
+  private redraw: (() => void) | null = null
+  private state: BalanceHudState | null = null
   private readonly time: HTMLElement
   private readonly score: HTMLElement
   private readonly height: HTMLElement
@@ -57,11 +63,17 @@ export class BalanceHud {
     this.root = root
     const top = el('div', 'dg-top', root)
     const side = el('div', 'dg-side', top)
-    iconButton('dg-btn dg-exit', 'close', this.say('exit'), side, 26).addEventListener('click', onExit)
+    const exit = iconButton('dg-btn dg-exit', 'close', '', side, 26)
+    this.relabel.push(() => {
+      exit.setAttribute('aria-label', this.say('exit'))
+      exit.title = this.say('exit')
+    })
+    exit.addEventListener('click', onExit)
     this.time = el('div', 'dg-time', top)
     this.time.setAttribute('role', 'timer')
     const sc = el('div', 'dg-score', top)
-    el('span', 'dg-label', sc, this.say('score'))
+    const label = el('span', 'dg-label', sc)
+    this.relabel.push(() => (label.textContent = this.say('score')))
     this.score = el('b', 'dg-score-n', sc, '0')
     this.height = el('span', 'dg-lap', sc)
 
@@ -72,9 +84,22 @@ export class BalanceHud {
 
     // Played by dragging the board (BalanceMinigame), so no steering buttons:
     // a hint under the board until the first drag.
-    this.hint = el('div', 'dg-drag-hint', root, this.say('dragHint'))
+    const hint = el('div', 'dg-drag-hint', root)
+    this.hint = hint
+    this.relabel.push(() => (hint.textContent = this.say('dragHint')))
     this.hint.hidden = true
+    for (const f of this.relabel) f()
     host.appendChild(root)
+  }
+
+  /** Switch language mid-game: labels, the live numbers and any open card. */
+  setLang(lang: Lang): void {
+    if (lang === this.lang) return
+    this.lang = lang
+    for (const f of this.relabel) f()
+    this.last = { time: '', score: '', height: '' }
+    if (this.state) this.update(this.state)
+    this.redraw?.()
   }
 
   private say(key: BalanceKey, vars?: Record<string, string | number>): string {
@@ -96,6 +121,7 @@ export class BalanceHud {
   }
 
   update(s: BalanceHudState): void {
+    this.state = s
     const secs = Math.ceil(s.timeLeft)
     const time = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`
     if (time !== this.last.time) {
@@ -162,16 +188,20 @@ export class BalanceHud {
   closeCard(): void {
     this.card?.remove()
     this.card = null
+    this.redraw = null
   }
 
-  intro(onStart: () => void): void {
+  /** The start card; `best` is the game's best score so far (see engine/scores.ts). */
+  intro(onStart: () => void, best = 0): void {
     const card = this.openCard('dg-intro')
+    this.redraw = () => this.intro(onStart, best)
     const h = el('h2', 'dg-card-title', card, this.say('title'))
     h.id = 'bt-title'
     card.setAttribute('aria-labelledby', h.id)
     el('p', 'dg-card-lead', card, this.say('intro'))
     const list = el('ul', 'dg-how', card)
     for (const k of ['howMove', 'howBalance', 'howRow', 'howTime'] as const) el('li', '', list, this.say(k))
+    if (best > 0) el('p', 'dg-best', card, this.say('yourBest', { n: this.points(best) }))
     const go = el('button', 'dg-cta', card, this.say('start'))
     go.type = 'button'
     go.addEventListener('click', onStart)
@@ -181,6 +211,7 @@ export class BalanceHud {
   end(stats: BalanceEndStats, endingIndex: number, onAgain: () => void, onBack: () => void): void {
     const ending = ENDINGS[endingIndex % ENDINGS.length]
     const card = this.openCard('dg-end')
+    this.redraw = () => this.end(stats, endingIndex, onAgain, onBack)
     const icon = el('div', 'dg-end-icon', card)
     icon.innerHTML = iconSvg(ending.icon, 44)
     el('p', 'dg-kicker', card, this.say('timeUp'))

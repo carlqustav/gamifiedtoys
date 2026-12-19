@@ -333,8 +333,24 @@ for (const [id, lang, viewport] of [
   await page.waitForSelector('.dg-intro')
   await page.waitForTimeout(300)
   await shot(page, name('2-intro'))
+  // The language switch reaches the game's words, the open card included.
+  const said = () => page.evaluate(() => [document.querySelector('.dg-intro .dg-cta')?.textContent, document.querySelector('.dg-score .dg-label')?.textContent].join('|'))
+  const words = await said()
+  await page.click('.gt-lang')
+  await page.waitForTimeout(150)
+  check((await said()) !== words, `the game's words did not change with the language: ${words}`)
+  await page.click('.gt-lang')
+  await page.waitForTimeout(150)
+  check((await said()) === words, 'switching the language back did not bring the game\'s words back')
   await page.click('.dg-intro .dg-cta')
   await page.waitForTimeout(3300)
+  // ◀ reset ▶ together at the bottom centre.
+  const row = await page.evaluate(() => {
+    // No named helpers in here (tsx would wrap them in __name).
+    const [l, r, m] = ['.dg-left', '.dg-right', '.dg-reset'].map((q) => document.querySelector(q)!.getBoundingClientRect())
+    return { l: l.left, lr: l.right, m: m.left, mr: m.right, r: r.left, rr: r.right, mid: (l.left + r.right) / 2, w: innerWidth }
+  })
+  check(row.lr <= row.m && row.mr <= row.r && Math.abs(row.mid - row.w / 2) < 4, `the arcade buttons are not ◀ reset ▶ at the bottom centre: ${JSON.stringify(row)}`)
   // Holding the on-screen left button turns the car left.
   const before = await state()
   const left = page.locator('.dg-left')
@@ -386,6 +402,13 @@ for (const [id, lang, viewport] of [
   check(!after.playing && !after.rider && after.fov === 32 && after.root.every((v) => v === 0) && after.floor && after.fog && after.hud === 0, `the guide was not restored: ${JSON.stringify(after)}`)
   check(new URL(page.url()).searchParams.get('build') === id, 'Esc left the build instead of the game')
   await shot(page, name('6-back'))
+  // The best score is kept (engine/scores.ts) and shown on the game button.
+  if (end.score > 0) check((await page.locator('.gt-btn-play .gt-best').count()) === 1, 'no best score on the game button after a round')
+  // Previous from the build slide goes to the last step.
+  const steps = await page.locator('.gt-pill').count()
+  await page.click('.gt-side-prev')
+  await page.waitForTimeout(200)
+  check((await page.getAttribute(`[data-pill="${steps - 1}"]`, 'aria-current')) === 'step', 'previous on the build slide did not go to the last step')
   await sheet(`sheet-game-${id}`, ['1-result', '2-intro', '3-drift', '4-later', '5-end', '6-back'].map(name), 3)
   await ctx.close()
 }

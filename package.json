@@ -10,6 +10,7 @@
     "preview": "vite preview --outDir dist",
     "test": "vitest run",
     "booklet": "node scripts/render-booklet.mjs",
+    "booklet-pictures": "tsx scripts/booklet-pictures.mts",
     "snapshots": "tsx scripts/snapshots.ts"
   },
   "dependencies": {

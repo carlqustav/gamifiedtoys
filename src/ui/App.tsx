@@ -133,7 +133,8 @@ export function App({ product, init, makeFactory, wayBack }: Props) {
         if (cancelled) return
         setIcons(nextIcons)
         shots = new ThumbnailRenderer(360, 270)
-        const authored = product.builds.filter(isAuthored)
+        // Builds with a picture of their own need no render.
+        const authored = product.builds.filter(isAuthored).filter((b) => !product.pictures?.[b.id])
         await renderLater(authored, (b) => {
           if (cancelled) return
           const url = shots!.build(b, product.partTypes, factory)

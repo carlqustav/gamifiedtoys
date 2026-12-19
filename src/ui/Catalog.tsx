@@ -15,7 +15,7 @@ const CATEGORIES: readonly Category[] = ['ride', 'balance', 'furniture', 'climb'
 export function Catalog({ lang, product, thumbs, onOpen }: Props) {
   const [filter, setFilter] = useState<Category | null>(null)
 
-  const games = useMemo(() => new Set((product.minigames ?? []).map((g) => g.build)), [product])
+  const games = useMemo(() => new Map((product.minigames ?? []).map((g) => [g.build, g.title[lang]])), [product, lang])
   const builds = useMemo(() => {
     const list = product.builds.filter((b) => !filter || b.categories.includes(filter))
     // Animated builds first, then the rest in booklet order.
@@ -47,7 +47,7 @@ export function Catalog({ lang, product, thumbs, onOpen }: Props) {
       <ul className="gt-grid">
         {builds.map((b) => (
           <li key={b.id}>
-            <BuildCard lang={lang} build={b} thumb={thumbs[b.id]} game={games.has(b.id)} onOpen={onOpen} />
+            <BuildCard lang={lang} build={b} picture={product.pictures?.[b.id]} thumb={thumbs[b.id]} game={games.get(b.id)} onOpen={onOpen} />
           </li>
         ))}
       </ul>
@@ -58,13 +58,15 @@ export function Catalog({ lang, product, thumbs, onOpen }: Props) {
 interface CardProps {
   lang: Lang
   build: Build | BuildMeta
+  /** Its photo; without one, thumb (a 3D render) stands in. */
+  picture?: string
   thumb?: string
-  /** The build has a mini game: its badge shows a game controller. */
-  game: boolean
+  /** The name of the build's mini game, if it has one: shown on a black tag with a game controller. */
+  game?: string
   onOpen: (id: string) => void
 }
 
-function BuildCard({ lang, build, thumb, game, onOpen }: CardProps) {
+function BuildCard({ lang, build, picture, thumb, game, onOpen }: CardProps) {
   const ready = isAuthored(build)
   return (
     <button
@@ -74,13 +76,13 @@ function BuildCard({ lang, build, thumb, game, onOpen }: CardProps) {
       aria-disabled={!ready}
       data-build={build.id}
     >
-      <span className="gt-thumb">
-        {thumb ? <img src={thumb} alt="" /> : <span className="gt-thumb-empty" aria-hidden="true" />}
+      <span className={`gt-thumb${picture ? ' has-photo' : ''}`}>
+        {picture || thumb ? <img src={picture ?? thumb} alt="" loading="lazy" decoding="async" /> : <span className="gt-thumb-empty" aria-hidden="true" />}
         {!ready && <span className="gt-badge">{tr(lang, 'soon')}</span>}
         {ready && game && (
           <span className="gt-badge gt-badge-game" title={tr(lang, 'minigame')}>
             <Icon name="game" size={18} />
-            <span className="gt-sr">{tr(lang, 'minigame')}</span>
+            {game}
           </span>
         )}
       </span>

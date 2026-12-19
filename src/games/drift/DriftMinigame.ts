@@ -3,15 +3,17 @@
 // viewer (see engine/minigame.ts): it hides the studio floor, takes over the
 // camera, moves the assembled build as the car, and puts all of that back
 // when it stops.
-import { Mesh, Quaternion, Raycaster, Vector3, type Fog, type Object3D } from 'three'
+import { Mesh, Quaternion, Raycaster, Vector3, type DirectionalLight, type Fog, type Object3D } from 'three'
+import type { Lang } from '../../engine/kit'
 import type { Minigame, MinigameContext, MinigameDef } from '../../engine/minigame'
+import { bestScore, saveScore } from '../../engine/scores'
 import { DriftGame, type GameEvent } from './game'
 import { DriftHud } from './hud'
 import { Rider, type RiderSeat } from './rider'
 import { Room } from './room'
 import { DRIFT_SLIP, DRIFT_SPEED } from './score'
 import { DRIFT_TEXT } from './text'
-import { generateTrack } from './track'
+import { generateTrack, WALL } from './track'
 
 export interface DriftOptions {
   /** Part types that swivel like casters while the car slides. */
@@ -22,8 +24,11 @@ export interface DriftOptions {
   readonly rider?: RiderSeat
 }
 
+/** Its best score is kept under this id, whichever build it was played on. */
+const GAME_ID = 'drift'
+
 export function driftMinigame(build: string, opts: DriftOptions = {}): MinigameDef {
-  return { build, title: DRIFT_TEXT.title, create: () => new DriftMinigame(opts) }
+  return { id: GAME_ID, build, title: DRIFT_TEXT.title, create: () => new DriftMinigame(opts) }
 }
 
 const FOV = 40
@@ -43,7 +48,10 @@ const UP = new Vector3(0, 1, 0)
 const LIGHT_DIR = SUN_OFFSET.clone().negate().normalize()
 const LIGHT_RIGHT = new Vector3().crossVectors(LIGHT_DIR, UP).normalize()
 const LIGHT_UP = new Vector3().crossVectors(LIGHT_RIGHT, LIGHT_DIR).normalize()
-const BEST_KEY = 'toyGuide.drift.best.'
+/** Taller than anything in the room (cm), for the shadow box. */
+const TALLEST = 220
+/** Shadow map size over the whole room. */
+const ROOM_SHADOW_MAP = 4096
 /** A skid mark runs from where the wheel was to where it is, once it has moved this far (cm). */
 const SKID_STEP = 4
 
@@ -56,7 +64,7 @@ interface Saved {
   controls: { enabled: boolean; damping: boolean; autoRotate: boolean; minDistance: number; maxDistance: number; maxPolarAngle: number }
   fog: Fog | null
   hidden: Object3D[]
-  sun: { pos: Vector3; target: Vector3; l: number; r: number; t: number; b: number }
+  sun: { pos: Vector3; target: Vector3; l: number; r: number; t: number; b: number; near: number; far: number; map: number }
   root: { pos: Vector3; quat: Quaternion }
   casters: Map<Object3D, Quaternion>
 }
@@ -117,7 +125,17 @@ class DriftMinigame implements Minigame {
       },
       fog: scene.fog as Fog | null,
       hidden,
-      sun: { pos: viewer.sun.position.clone(), target: viewer.sun.target.position.clone(), l: sc.left, r: sc.right, t: sc.top, b: sc.bottom },
+      sun: {
+        pos: viewer.sun.position.clone(),
+        target: viewer.sun.target.position.clone(),
+        l: sc.left,
+        r: sc.right,
+        t: sc.top,
+        b: sc.bottom,
+        near: sc.near,
+        far: sc.far,
+        map: viewer.sun.shadow.mapSize.x,
+      },
       root: { pos: assembly.root.position.clone(), quat: assembly.root.quaternion.clone() },
       casters,
     }
@@ -152,7 +170,11 @@ class DriftMinigame implements Minigame {
 
     this.newRound()
     this.stage = 'intro'
-    this.hud.intro(() => this.play())
+    this.hud.intro(() => this.play(), bestScore(GAME_ID))
+  }
+
+  setLang(lang: Lang): void {
+    this.hud?.setLang(lang)
   }
 
   stop(): void {
@@ -188,7 +210,10 @@ class DriftMinigame implements Minigame {
     sc.right = s.sun.r
     sc.top = s.sun.t
     sc.bottom = s.sun.b
+    sc.near = s.sun.near
+    sc.far = s.sun.far
     sc.updateProjectionMatrix()
+    setShadowMap(sun, s.sun.map)
     assembly.root.position.copy(s.root.pos)
     assembly.root.quaternion.copy(s.root.quat)
     for (const [obj, q] of s.casters) obj.quaternion.copy(q)
@@ -246,6 +271,7 @@ class DriftMinigame implements Minigame {
       c.swivel = -Math.PI / 2
       c.mark = null
     }
+    this.fitSun()
     this.placeCar(0)
     this.follow(0, true)
     this.hud!.update(this.hudState())
@@ -366,18 +392,11 @@ class DriftMinigame implements Minigame {
 
   private showEnd(): void {
     const g = this.game!
-    const id = this.ctx!.build.id
     const score = g.score.banked
-    let previous = 0
-    try {
-      previous = Number(localStorage.getItem(BEST_KEY + id)) || 0
-      if (score > previous) localStorage.setItem(BEST_KEY + id, String(score))
-    } catch {
-      // Storage can be off (private mode); the best score is then this session's.
-    }
+    const { previous, best } = saveScore(GAME_ID, score)
     this.stage = 'end'
     this.hud!.end(
-      { score, best: Math.max(score, previous), previousBest: previous, bestDrift: g.score.best, laps: g.laps, crashes: g.crashes },
+      { score, best, previousBest: previous, bestDrift: g.score.best, laps: g.laps, crashes: g.crashes },
       Math.floor(Math.random() * 3) + this.rounds,
       () => this.again(),
       () => this.ctx?.exit(),
@@ -429,6 +448,54 @@ class DriftMinigame implements Minigame {
     }
   }
 
+  /**
+   * The sun's shadow box round the whole room, once a round: every shadow is
+   * there from the start, and no edge of the box follows the car. A larger
+   * map keeps them as sharp as the guide's.
+   */
+  private fitSun(): void {
+    const sun = this.ctx!.viewer.sun
+    const room = this.game!.track.room
+    const hx = room.w / 2 + WALL + 10
+    const hz = room.d / 2 + WALL + 10
+    let a0 = Infinity
+    let a1 = -Infinity
+    let b0 = Infinity
+    let b1 = -Infinity
+    let d0 = Infinity
+    let d1 = -Infinity
+    const p = new Vector3()
+    for (const x of [-hx, hx])
+      for (const y of [0, TALLEST])
+        for (const z of [-hz, hz]) {
+          p.set(x, y, z)
+          const a = p.dot(LIGHT_RIGHT)
+          const b = p.dot(LIGHT_UP)
+          const d = p.dot(LIGHT_DIR)
+          a0 = Math.min(a0, a)
+          a1 = Math.max(a1, a)
+          b0 = Math.min(b0, b)
+          b1 = Math.max(b1, b)
+          d0 = Math.min(d0, d)
+          d1 = Math.max(d1, d)
+        }
+    const eye = LIGHT_RIGHT.clone()
+      .multiplyScalar((a0 + a1) / 2)
+      .addScaledVector(LIGHT_UP, (b0 + b1) / 2)
+      .addScaledVector(LIGHT_DIR, d0 - 20)
+    sun.position.copy(eye)
+    sun.target.position.copy(eye).addScaledVector(LIGHT_DIR, 100)
+    const sc = sun.shadow.camera
+    sc.left = -(a1 - a0) / 2
+    sc.right = (a1 - a0) / 2
+    sc.top = (b1 - b0) / 2
+    sc.bottom = -(b1 - b0) / 2
+    sc.near = 1
+    sc.far = d1 - d0 + 40
+    sc.updateProjectionMatrix()
+    setShadowMap(sun, ROOM_SHADOW_MAP)
+  }
+
   /** Top-down chase camera; returns true while it is still catching up. */
   private follow(dt: number, snap: boolean): boolean {
     const ctx = this.ctx!
@@ -460,27 +527,14 @@ class DriftMinigame implements Minigame {
     viewer.controls.target.copy(this.look)
     viewer.camera.lookAt(this.look)
 
-    // Keep the sun's shadow box on what the camera sees, moved in whole
-    // shadow-map texels so the shadow edges don't shimmer as it follows.
-    const sun = viewer.sun
-    const r = Math.min(520, Math.max(220, dist * 0.55))
-    const texel = (2 * r) / sun.shadow.mapSize.x
-    const right = LIGHT_RIGHT
-    const up = LIGHT_UP
-    const a = Math.round(this.look.dot(right) / texel) * texel
-    const b = Math.round(this.look.dot(up) / texel) * texel
-    const along = this.look.dot(LIGHT_DIR)
-    const anchor = right.clone().multiplyScalar(a).addScaledVector(up, b).addScaledVector(LIGHT_DIR, along)
-    sun.target.position.copy(anchor)
-    sun.position.copy(anchor).add(SUN_OFFSET)
-    const sc = sun.shadow.camera
-    if (sc.right !== r) {
-      sc.left = -r
-      sc.right = r
-      sc.top = r
-      sc.bottom = -r
-      sc.updateProjectionMatrix()
-    }
     return this.look.distanceToSquared(goal) > 0.25
   }
+}
+
+/** Change a light's shadow map size; the old map is dropped and made again at the next render. */
+function setShadowMap(light: DirectionalLight, size: number): void {
+  if (light.shadow.mapSize.x === size) return
+  light.shadow.mapSize.set(size, size)
+  light.shadow.map?.dispose()
+  light.shadow.map = null
 }

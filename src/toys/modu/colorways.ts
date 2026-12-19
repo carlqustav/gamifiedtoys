@@ -27,7 +27,7 @@ export const DREAMER_COLORWAYS: readonly Colorway[] = [
   {
     id: 'om-fg',
     name: { tr: 'Okyanus Nanesi / Orman Yeşili', en: 'Ocean Mint / Forest Green' },
-    block: '#9cc5b6',
+    block: '#acc6ba',
     accent: '#2f5a45',
   },
 ]

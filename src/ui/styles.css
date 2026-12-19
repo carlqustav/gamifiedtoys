@@ -275,6 +275,12 @@ a:focus-visible,
   display: block;
 }
 
+/* A photo fills its frame; the build stands near the bottom of it. */
+.gt-thumb.has-photo img {
+  object-fit: cover;
+  object-position: 50% 80%;
+}
+
 .gt-thumb-empty {
   position: absolute;
   inset: 22% 26%;
@@ -361,9 +367,10 @@ a:focus-visible,
   cursor: grabbing;
 }
 
-/* The build's own controls (autoplay, reset view, previous and next step)
-   sit in one frame round the model: the whole 3D view on phones, a band
-   no wider than 760px in the middle of it on wide screens. */
+/* The build's own controls (autoplay or Start building, the game, reset view,
+   previous and next step) sit in one frame round the model: the whole 3D
+   view on phones, a band no wider than 760px in the middle of it on wide
+   screens. */
 .gt-controls {
   position: absolute;
   inset: 0;
@@ -375,19 +382,62 @@ a:focus-visible,
   pointer-events: auto;
 }
 
+/* The bottom row: two equal sides, so the game button stays in the middle. */
+.gt-controls > .gt-bottom {
+  position: absolute;
+  left: max(12px, env(safe-area-inset-left));
+  right: max(12px, env(safe-area-inset-right));
+  bottom: 12px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.gt-bottom > * {
+  pointer-events: auto;
+}
+
+.gt-bottom > :first-child {
+  justify-self: start;
+}
+
+.gt-bottom > :last-child {
+  justify-self: end;
+}
+
+.gt-bottom .gt-btn {
+  position: relative;
+  height: 44px;
+  padding: 0 16px;
+}
+
 .gt-reset,
 .gt-auto {
-  position: absolute;
-  bottom: 12px;
   color: var(--gt-ink);
 }
 
-.gt-reset {
-  right: max(12px, env(safe-area-inset-right));
+/* The game's best score (engine/scores.ts), a tag on the button's corner. */
+.gt-best {
+  position: absolute;
+  top: -10px;
+  right: -8px;
+  padding: 1px 6px;
+  border: 1px solid #000;
+  border-radius: 4px;
+  background: #fff;
+  color: #000;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0;
+  line-height: 16px;
+  text-transform: none;
 }
 
-.gt-auto {
-  left: max(12px, env(safe-area-inset-left));
+.gt-best-k {
+  color: var(--gt-muted);
+  font-weight: 600;
 }
 
 /* A game's HUD (see src/games) over the canvas. */
@@ -639,6 +689,11 @@ a:focus-visible,
 
 .gt-side-next {
   right: max(10px, env(safe-area-inset-right));
+}
+
+/* Both in the theme's yellow. */
+.gt-side-prev,
+.gt-side-next {
   background: var(--gt-primary);
   color: var(--gt-primary-ink);
 }
@@ -672,7 +727,7 @@ a:focus-visible,
   color: var(--gt-primary-ink);
 }
 
-/* Finished-build slide: lead text and the two actions. */
+/* Finished-build slide: meta and lead text. */
 .gt-card-meta {
   color: var(--gt-muted);
   font-size: 13px;
@@ -682,13 +737,6 @@ a:focus-visible,
 
 .gt-card-lead {
   margin-top: 4px;
-}
-
-.gt-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin: 4px 0 2px;
 }
 
 .gt-btn {
@@ -725,7 +773,7 @@ a:focus-visible,
   cursor: default;
 }
 
-/* A build with a game: a solid button beside "Start building". */
+/* A build with a game: a solid button between "Start building" and reset view. */
 .gt-btn-play {
   border: 0;
   background: var(--gt-ink);
@@ -747,21 +795,18 @@ a:focus-visible,
   text-transform: uppercase;
 }
 
-/* Wide screens: step card beside the 3D view. */
+/* Wide screens: the build in the middle of the view, the step card under it,
+   no wider than the controls' band. */
 @media (min-width: 900px) and (min-aspect-ratio: 5/4) {
   .gt-builder {
-    grid-template-columns: minmax(0, 1fr) 380px;
-    grid-template-rows: minmax(0, 1fr) auto;
     width: 100%;
     max-width: 1440px;
     margin: 0 auto;
-    padding-right: 16px;
   }
 
   /* A game takes the whole width. */
   .gt-builder.gt-playing {
     max-width: none;
-    padding-right: 0;
   }
 
   /* Compact: the build's controls close round the model, not out at the
@@ -774,17 +819,10 @@ a:focus-visible,
     transform: translateX(-50%);
   }
 
-  .gt-reset,
-  .gt-auto {
-    bottom: 0;
-  }
-
-  .gt-reset {
-    right: 6px;
-  }
-
-  .gt-auto {
+  .gt-controls > .gt-bottom {
     left: 6px;
+    right: 6px;
+    bottom: 0;
   }
 
   .gt-side-prev {
@@ -795,28 +833,20 @@ a:focus-visible,
     right: 0;
   }
 
-  .gt-stage {
-    grid-column: 1;
-    grid-row: 1;
-  }
-
+  /* A fixed height, so the view doesn't change size from step to step. */
   .gt-card {
-    grid-column: 2;
-    grid-row: 1;
-    align-self: start;
-    height: auto;
-    max-height: calc(100% - 12px);
-    margin: 4px 0 0 0;
-    padding: 18px 20px;
+    justify-self: center;
+    width: min(100% - 24px, 760px);
+    height: 160px;
+    margin: 10px 0 0;
+    padding: 14px 20px;
   }
 
   .gt-card-title {
-    font-size: 22px;
+    font-size: 20px;
   }
 
   .gt-stepbar {
-    grid-column: 1 / -1;
-    grid-row: 2;
     justify-content: center;
   }
 
@@ -825,21 +855,19 @@ a:focus-visible,
   }
 }
 
-@media (max-width: 520px) {
-  /* Phones: both actions on one row; the game button shrinks to its icon and
-     badge (its name stays for screen readers). */
-  .gt-actions {
-    flex-wrap: nowrap;
-  }
-
-  .gt-btn-game {
+/* Narrow screens: short labels on the bottom row, "Start" and "Play" (the
+   full names stay for screen readers). */
+@media (max-width: 640px) {
+  .gt-bottom .gt-btn {
     padding: 0 12px;
   }
 
+  .gt-start .gt-btn-short,
   .gt-btn-play .gt-btn-short {
     display: inline;
   }
 
+  .gt-start .gt-btn-label,
   .gt-btn-game .gt-btn-label {
     position: absolute;
     width: 1px;
@@ -848,6 +876,9 @@ a:focus-visible,
     clip-path: inset(50%);
     white-space: nowrap;
   }
+}
+
+@media (max-width: 520px) {
 
   .gt-swatches {
     gap: 4px;
@@ -927,6 +958,7 @@ a:focus-visible,
   box-shadow: none;
 }
 
+.gt-side-prev,
 .gt-side-next {
   background: var(--gt-primary);
 }
@@ -1010,15 +1042,20 @@ a:focus-visible,
   text-transform: uppercase;
 }
 
+/* A build with a mini game: a black tag with a controller and the game's name. */
 .gt-badge.gt-badge-game {
   top: 15px;
-  right: 15px;
-  left: auto;
-  justify-content: center;
-  padding: 0 6px;
-  border-color: var(--gt-store-tag);
-  background: #fff;
-  color: var(--gt-store-tag);
+  left: 15px;
+  right: auto;
+  gap: 6px;
+  max-width: calc(100% - 30px);
+  padding: 0 10px 0 8px;
+  border-color: #000;
+  background: #000;
+  color: #fff;
+  font-weight: 700;
+  letter-spacing: 0.3px;
+  white-space: nowrap;
 }
 
 .gt-build-name {
@@ -1176,22 +1213,14 @@ a:focus-visible,
     aspect-ratio: 1;
   }
 
-  /* Builder: in the store's container, its 30px gutter between view and card. */
+  /* Builder: in the store's container. */
   .gt-builder {
-    grid-template-columns: minmax(0, 1fr) 360px;
-    column-gap: 30px;
     max-width: 1170px;
     padding: 0 15px;
   }
 
   .gt-builder.gt-playing {
-    column-gap: 0;
     padding: 0;
-  }
-
-  .gt-card {
-    margin-top: 16px;
-    padding: 20px;
   }
 }
 

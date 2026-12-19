@@ -30,6 +30,7 @@ import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
 import type { Colorway, HoleDef, PartType } from '../../engine/kit'
 import type { PartVisual, VisualFactory } from '../../engine/visuals'
 import { holeAxis } from '../../engine/assembly/connections'
+import { foamMaterial } from '../../engine/foam'
 import { cutHoles, holeLining, shadeAt } from '../../engine/holes'
 import {
   BASE,
@@ -364,10 +365,10 @@ export class ModuMeshFactory implements VisualFactory {
 
   constructor(colorway: Colorway) {
     this.markTex = markTexture()
-    const foam = { roughness: 0.93, metalness: 0, envMapIntensity: 0.8 }
     this.mats = {
-      foam: new MeshStandardMaterial(foam),
-      lining: new MeshStandardMaterial({ ...foam, vertexColors: true }),
+      foam: foamMaterial(),
+      // Inside the holes: plain, its depth shading in the vertex colours.
+      lining: new MeshStandardMaterial({ roughness: 0.93, metalness: 0, envMapIntensity: 0.8, vertexColors: true }),
       plastic: new MeshStandardMaterial({ roughness: 0.45, metalness: 0, envMapIntensity: 1 }),
       rubber: new MeshStandardMaterial({ color: '#2a2a2a', roughness: 0.65, metalness: 0 }),
       bore: new MeshStandardMaterial({ roughness: 0.45, metalness: 0, envMapIntensity: 1, vertexColors: true, side: BackSide }),

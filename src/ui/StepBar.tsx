@@ -1,6 +1,8 @@
 import { useEffect, useRef } from 'react'
 import type { Lang } from '../engine/kit'
+import type { MinigameDef } from '../engine/minigame'
 import { tr } from './i18n'
+import { Icon } from './Icon'
 import { FINISHED, PARTS, stepOfSlide } from './slides'
 
 interface Props {
@@ -11,18 +13,6 @@ interface Props {
   slide: number
   onGo: (slide: number) => void
 }
-
-export const Star = () => (
-  <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
-    <path
-      d="M12 3.2l2.6 5.5 6 .7-4.4 4.1 1.2 5.9L12 16.5l-5.4 2.9 1.2-5.9-4.4-4.1 6-.7z"
-      fill="currentColor"
-      stroke="currentColor"
-      strokeWidth="1.2"
-      strokeLinejoin="round"
-    />
-  </svg>
-)
 
 export function StepBar({ lang, count, slide, onGo }: Props) {
   const listRef = useRef<HTMLOListElement>(null)
@@ -51,7 +41,7 @@ export function StepBar({ lang, count, slide, onGo }: Props) {
                 aria-label={i === FINISHED ? tr(lang, 'finishedKicker') : i === PARTS ? label : tr(lang, 'stepOf', { n: step! })}
                 onClick={() => onGo(i)}
               >
-                {i === FINISHED && <Star />}
+                {i === FINISHED && <Icon name="build" size={18} />}
                 {label}
               </button>
             </li>
@@ -100,12 +90,13 @@ interface SideProps {
   onGo: (slide: number) => void
 }
 
-/** Previous and next step, on the left and right of the build (see .gt-controls). */
+/** Previous and next step, on the left and right of the build (see .gt-controls). They wrap round:
+ *  next after the last step and previous before the first both lead to the build's other end. */
 export function SideNav({ lang, count, slide, onGo }: SideProps) {
   const last = count + 1
   return (
     <>
-      <button type="button" className="gt-side gt-side-prev" onClick={() => onGo(slide - 1)} disabled={slide === FINISHED} aria-label={tr(lang, 'prev')} title={tr(lang, 'prev')}>
+      <button type="button" className="gt-side gt-side-prev" onClick={() => onGo(slide === FINISHED ? last : slide - 1)} aria-label={tr(lang, 'prev')} title={tr(lang, 'prev')}>
         <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true">
           <path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
@@ -113,7 +104,7 @@ export function SideNav({ lang, count, slide, onGo }: SideProps) {
       {slide === last ? (
         // After the last step, "next" leads back to the finished build.
         <button type="button" className="gt-side gt-side-next is-finish" onClick={() => onGo(FINISHED)} aria-label={tr(lang, 'finish')} title={tr(lang, 'finish')}>
-          <Star />
+          <Icon name="build" size={26} />
         </button>
       ) : (
         <button type="button" className="gt-side gt-side-next" onClick={() => onGo(slide + 1)} aria-label={tr(lang, 'next')} title={tr(lang, 'next')}>
@@ -123,5 +114,63 @@ export function SideNav({ lang, count, slide, onGo }: SideProps) {
         </button>
       )}
     </>
+  )
+}
+
+interface StartProps {
+  lang: Lang
+  onStart: () => void
+}
+
+/** On the build slide, in autoplay's corner: go to the parts and start building. */
+export function StartButton({ lang, onStart }: StartProps) {
+  return (
+    <button type="button" className="gt-btn gt-btn-primary gt-start" onClick={onStart} title={tr(lang, 'startBuilding')}>
+      <span className="gt-btn-label">{tr(lang, 'startBuilding')}</span>
+      <span className="gt-btn-short" aria-hidden="true">
+        {tr(lang, 'startShort')}
+      </span>
+      <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+        <path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    </button>
+  )
+}
+
+interface GameProps {
+  lang: Lang
+  /** The build's game, if it has one; without one the button says "Soon". */
+  game?: MinigameDef
+  onPlay?: () => void
+  /** Best score kept for this game, shown on the button. */
+  best?: number | null
+}
+
+/** On the build slide, between Start building and reset view. Games run in this
+ *  same 3D scene (see engine/minigame.ts). */
+export function GameButton({ lang, game, onPlay, best }: GameProps) {
+  if (game && onPlay)
+    return (
+      <button type="button" className="gt-btn gt-btn-game gt-btn-play" onClick={onPlay} title={game.title[lang]}>
+        <Icon name="game" size={24} />
+        <span className="gt-btn-label">{game.title[lang]}</span>
+        <span className="gt-btn-short" aria-hidden="true">
+          {tr(lang, 'play')}
+        </span>
+        {best ? (
+          <span className="gt-best" title={tr(lang, 'best')}>
+            <span className="gt-best-k">{tr(lang, 'best')}</span> {best.toLocaleString(lang === 'tr' ? 'tr-TR' : 'en-US')}
+          </span>
+        ) : null}
+      </button>
+    )
+  return (
+    <button type="button" className="gt-btn gt-btn-game" disabled aria-describedby="gt-game-soon">
+      <Icon name="game" size={24} />
+      <span className="gt-btn-label">{tr(lang, 'minigame')}</span>
+      <span className="gt-soon" id="gt-game-soon">
+        {tr(lang, 'minigameSoon')}
+      </span>
+    </button>
   )
 }

@@ -1,5 +1,7 @@
 // The drift game's HUD, in plain DOM over the canvas: timer, score, lap,
-// the running drift, toasts, the steering buttons, and the start and end cards.
+// the running drift, toasts, the arcade buttons (◀ reset ▶, together at the
+// bottom centre), and the start and end cards. Every word can be said again in
+// another language mid-game (setLang), the open card included.
 import type { Lang } from '../../engine/kit'
 import { iconSvg, type IconName } from '../../icons'
 import './drift.css'
@@ -44,7 +46,12 @@ export class DriftHud {
   readonly root: HTMLElement
   /** Steering held on screen: -1 right, 1 left, 0 none. */
   readonly held = { left: false, right: false }
-  private readonly lang: Lang
+  private lang: Lang
+  /** Re-say each fixed label in the current language. */
+  private readonly relabel: Array<() => void> = []
+  /** Draw the open card again (after a language change). */
+  private redraw: (() => void) | null = null
+  private state: HudState | null = null
   private readonly time: HTMLElement
   private readonly score: HTMLElement
   private readonly lap: HTMLElement
@@ -54,9 +61,9 @@ export class DriftHud {
   private readonly toasts: HTMLElement
   private readonly count: HTMLElement
   private readonly steer: HTMLElement
-  private readonly reset: HTMLButtonElement
   private card: HTMLElement | null = null
   private last = { time: '', score: '', lap: '', mult: '', pending: '', drifting: false }
+  private static readonly FRESH = { time: '', score: '', lap: '', mult: '', pending: '', drifting: false }
 
   constructor(host: HTMLElement, lang: Lang, onExit: () => void, onReset: () => void) {
     this.lang = lang
@@ -65,20 +72,19 @@ export class DriftHud {
 
     const top = el('div', 'dg-top', root)
     const side = el('div', 'dg-side', top)
-    iconButton('dg-btn dg-exit', 'close', this.say('exit'), side, 26).addEventListener('click', onExit)
-    this.reset = iconButton('dg-btn dg-reset', 'restart', this.say('reset'), side, 26)
-    this.reset.hidden = true
-    this.reset.addEventListener('click', () => onReset())
+    const exit = iconButton('dg-btn dg-exit', 'close', '', side, 26)
+    this.label(exit, 'exit')
+    exit.addEventListener('click', onExit)
     this.time = el('div', 'dg-time', top)
     this.time.setAttribute('role', 'timer')
     const sc = el('div', 'dg-score', top)
-    el('span', 'dg-label', sc, this.say('score'))
+    this.text(el('span', 'dg-label', sc), 'score')
     this.score = el('b', 'dg-score-n', sc, '0')
     this.lap = el('span', 'dg-lap', sc)
 
     this.drift = el('div', 'dg-drift', root)
     this.drift.hidden = true
-    el('span', 'dg-drift-label', this.drift, this.say('drift'))
+    this.text(el('span', 'dg-drift-label', this.drift), 'drift')
     this.mult = el('span', 'dg-mult', this.drift)
     this.pending = el('b', 'dg-pending', this.drift)
 
@@ -89,8 +95,17 @@ export class DriftHud {
 
     this.steer = el('div', 'dg-steer', root)
     this.steer.hidden = true
+
     for (const side of ['left', 'right'] as const) {
-      const b = iconButton(`dg-btn dg-steer-btn dg-${side}`, side === 'left' ? 'chevronLeft' : 'chevronRight', this.say(side), this.steer, 56)
+      // Reset sits between the two, a smaller arcade button of its own.
+      if (side === 'right') {
+        const reset = iconButton('dg-btn dg-arcade dg-reset', 'restart', '', this.steer, 34)
+        this.label(reset, 'reset')
+        reset.addEventListener('click', () => onReset())
+        reset.tabIndex = -1
+      }
+      const b = iconButton(`dg-btn dg-arcade dg-steer-btn dg-${side}`, side === 'left' ? 'chevronLeft' : 'chevronRight', '', this.steer, 56)
+      this.label(b, side)
       const down = (e: PointerEvent) => {
         e.preventDefault()
         b.setPointerCapture?.(e.pointerId)
@@ -109,7 +124,36 @@ export class DriftHud {
       // Keyboard users steer with the arrow keys; keep the buttons out of the tab order.
       b.tabIndex = -1
     }
+
     host.appendChild(root)
+  }
+
+  private text<E extends HTMLElement>(e: E, key: DriftKey): E {
+    const f = () => {
+      e.textContent = this.say(key)
+    }
+    f()
+    this.relabel.push(f)
+    return e
+  }
+
+  private label(b: HTMLElement, key: DriftKey): void {
+    const f = () => {
+      b.setAttribute('aria-label', this.say(key))
+      b.title = this.say(key)
+    }
+    f()
+    this.relabel.push(f)
+  }
+
+  /** Switch language mid-game: labels, the live numbers and any open card. */
+  setLang(lang: Lang): void {
+    if (lang === this.lang) return
+    this.lang = lang
+    for (const f of this.relabel) f()
+    this.last = { ...DriftHud.FRESH }
+    if (this.state) this.update(this.state)
+    this.redraw?.()
   }
 
   private say(key: DriftKey, vars?: Record<string, string | number>): string {
@@ -122,7 +166,6 @@ export class DriftHud {
 
   setPlaying(on: boolean): void {
     this.steer.hidden = !on
-    this.reset.hidden = !on
     this.root.classList.toggle('dg-playing', on)
     if (!on) {
       this.held.left = false
@@ -132,6 +175,7 @@ export class DriftHud {
   }
 
   update(s: HudState): void {
+    this.state = s
     const secs = Math.ceil(s.timeLeft)
     const time = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`
     if (time !== this.last.time) {
@@ -217,16 +261,20 @@ export class DriftHud {
   closeCard(): void {
     this.card?.remove()
     this.card = null
+    this.redraw = null
   }
 
-  intro(onStart: () => void): void {
+  /** The start card; `best` is the game's best score so far (see engine/scores.ts). */
+  intro(onStart: () => void, best = 0): void {
     const card = this.openCard('dg-intro')
+    this.redraw = () => this.intro(onStart, best)
     const h = el('h2', 'dg-card-title', card, this.say('title'))
     h.id = 'dg-title'
     card.setAttribute('aria-labelledby', h.id)
     el('p', 'dg-card-lead', card, this.say('intro'))
     const list = el('ul', 'dg-how', card)
     for (const k of ['howSteer', 'howTrack', 'howDrift', 'howBank', 'howTime'] as const) el('li', '', list, this.say(k))
+    if (best > 0) el('p', 'dg-best', card, this.say('yourBest', { n: this.points(best) }))
     const go = el('button', 'dg-cta', card, this.say('start'))
     go.type = 'button'
     go.addEventListener('click', onStart)
@@ -236,6 +284,7 @@ export class DriftHud {
   end(stats: EndStats, endingIndex: number, onAgain: () => void, onBack: () => void): void {
     const ending = ENDINGS[endingIndex % ENDINGS.length]
     const card = this.openCard('dg-end')
+    this.redraw = () => this.end(stats, endingIndex, onAgain, onBack)
     const icon = el('div', 'dg-end-icon', card)
     icon.innerHTML = iconSvg(ending.icon, 44)
     el('p', 'dg-kicker', card, this.say('timeUp'))

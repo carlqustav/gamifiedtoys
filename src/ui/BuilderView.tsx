@@ -5,6 +5,7 @@ import type { Build, Colorway, Lang, Product } from '../engine/kit'
 import { Viewer } from '../engine/Viewer'
 import type { VisualFactory } from '../engine/visuals'
 import { tr } from './i18n'
+import { Icon } from './Icon'
 import { builtSteps, FINISHED, PARTS, slideOfStep, stepOfSlide } from './slides'
 import { StepBar } from './StepBar'
 import { StepCard } from './StepCard'
@@ -52,8 +53,35 @@ export function BuilderView(props: BuilderViewProps) {
   const [auto, setAuto] = useState(false)
   const [noWebgl, setNoWebgl] = useState(false)
   const reduced = usePrefersReducedMotion()
+  const game = useMemo(() => product.minigames?.find((g) => g.build === build.id), [product, build.id])
+  const [playing, setPlaying] = useState(false)
+  /** While a game runs it owns the scene: the guide neither poses parts nor takes keys. */
+  const playingRef = useRef(false)
+  const hudRef = useRef<HTMLDivElement>(null)
 
   slideRef.current = slide
+
+  // A running game. Declared before the engine so that, on unmount, the game
+  // stops while the viewer it changed still exists.
+  useEffect(() => {
+    const e = engine.current
+    const hud = hudRef.current
+    if (!playing || !game || !e || !hud) return
+    playingRef.current = true
+    const g = game.create()
+    g.start({ viewer: e.viewer, assembly: e.assembly, build, lang, hud, exit: () => setPlaying(false) })
+    ;(window as unknown as { __toyGuide?: Record<string, unknown> }).__toyGuide!.game = g
+    return () => {
+      g.stop()
+      playingRef.current = false
+      delete (window as unknown as { __toyGuide?: Record<string, unknown> }).__toyGuide?.game
+      // Back to the turntable, from wherever the game left the camera.
+      e.viewer.frame(e.assembly.buildBounds, { margin: 1.15, turntable: true, instant: true })
+      e.viewer.setAutoRotate(!reduced, 1.1)
+    }
+    // Language and motion changes apply to the next round, not this one.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [playing, game, build])
 
   // Engine lifetime: one viewer per opened build.
   useEffect(() => {
@@ -76,6 +104,7 @@ export function BuilderView(props: BuilderViewProps) {
     player.snap(builtSteps(slideRef.current, build.steps.length))
     let wasBusy = false
     const unhook = viewer.addHook((dt) => {
+      if (playingRef.current) return false
       const moving = player.update(dt)
       const finished = slideRef.current === FINISHED
       // On the finished build the tray goes away once nothing is left on it.
@@ -163,6 +192,7 @@ export function BuilderView(props: BuilderViewProps) {
 
   useEffect(() => {
     const onKey = (ev: KeyboardEvent) => {
+      if (playingRef.current) return
       if (ev.target instanceof HTMLElement && ev.target.closest('input, textarea, select')) return
       const cur = slideRef.current
       if (ev.key === 'ArrowRight') go(cur === N + 1 ? FINISHED : cur + 1)
@@ -195,15 +225,13 @@ export function BuilderView(props: BuilderViewProps) {
   }, [build])
 
   return (
-    <div className="gt-builder">
+    <div className={`gt-builder${playing ? ' gt-playing' : ''}`}>
       <div className="gt-stage" ref={hostRef} aria-label={tr(lang, 'dragHint')}>
         {noWebgl && <div className="gt-nowebgl">{tr(lang, 'noWebgl')}</div>}
         <button type="button" className="gt-icon-btn gt-reset" onClick={resetView} title={tr(lang, 'resetView')} aria-label={tr(lang, 'resetView')}>
-          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
-            <path d="M12 5a7 7 0 1 1-6.3 4" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
-            <path d="M4 4v5h5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
+          <Icon name="centerFocus" size={24} />
         </button>
+        <div className="gt-game-hud" ref={hudRef} />
       </div>
       <StepCard
         lang={lang}
@@ -214,6 +242,8 @@ export function BuilderView(props: BuilderViewProps) {
         icons={props.partIcons}
         onReplay={slide > PARTS ? replay : undefined}
         onStart={() => go(PARTS)}
+        game={game}
+        onPlay={game && !noWebgl ? () => { setAuto(false); setPlaying(true) } : undefined}
       />
       <StepBar lang={lang} count={N} slide={slide} auto={auto} onGo={go} onToggleAuto={() => setAuto((a) => !a)} />
     </div>

@@ -1,6 +1,7 @@
 // Generic model for a construction toy and its builds. Nothing here is MODU
 // specific: another toy provides its own part types and builds in this shape.
 import type { Box3, Quat, Vec3 } from './math'
+import type { MinigameDef } from './minigame'
 
 export type Lang = 'tr' | 'en'
 export type Text = Readonly<Record<Lang, string>>
@@ -104,6 +105,8 @@ export interface Product {
   /** All builds from the booklet; entries without steps are listed but not yet animated. */
   readonly builds: readonly (Build | BuildMeta)[]
   readonly bookletUrl?: string
+  /** Games played with a finished build, in the same 3D scene (see minigame.ts). */
+  readonly minigames?: readonly MinigameDef[]
 }
 
 export const isAuthored = (b: Build | BuildMeta): b is Build => 'steps' in b && 'parts' in b

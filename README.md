@@ -1,6 +1,6 @@
 # gamifiedtoys
 
-Interactive 3D building guides for toys sold on [hupalupa.store](https://hupalupa.store), opened from a product page. Each product ships as **one self-contained HTML file**. It holds the building guide now and the product's minigames later.
+Interactive 3D building guides for toys sold on [hupalupa.store](https://hupalupa.store), opened from a product page. Each product ships as **one self-contained HTML file**. It holds the building guide and the product's minigames, which run in the same 3D scene.
 
 The first product is the **MODU Dreamer set**: 7 foam blocks, 18 pegs, 4 swirly wheels and 4 foam wheels. Its booklet has 27 builds. 10 of them have animated 3D steps; the other 17 are listed with a "3D soon" badge.
 
@@ -8,13 +8,27 @@ The first product is the **MODU Dreamer set**: 7 foam blocks, 18 pegs, 4 swirly 
 
 - **Catalog**: all 27 builds with rendered thumbnails, filters, ages, build time and step count.
 - **Builder**, one build at a time, as slides with a pagination bar at the bottom:
-  1. **Result** (★): the finished build on a turntable, with a description, the booklet tip, a safety note for swirly-wheel builds, **Start building**, and a **Mini game** button (marked "soon"; no game exists yet).
+  1. **Result** (★): the finished build on a turntable, with a description, the booklet tip, a safety note for swirly-wheel builds, **Start building**, and the build's mini game: **Living Room Drift** on Scooter Board and Long Ride (see below). Other builds show the button marked "soon".
   2. **Parts**: everything the build needs, laid out on a mat in front of it.
   3. **Steps 1…N**: parts fly from the mat and slide into their holes. The target holes glow orange and dashed guides show the insertion path.
 
   Jumping any number of steps forward or back animates every step in between, in order: forward adds parts, back returns them to the mat. A click during an animation just changes the target. Autoplay, replay step, the keyboard (← → Home End, Space, R, Esc) and reduced motion are all supported.
 - **Languages**: Turkish and English, picked from the URL. The launcher passes on the store page's language.
 - **Colourways**: all four Dreamer colourways, picked from the URL or the store SKU.
+
+## Living Room Drift
+
+The mini game of the two builds on swirly wheels, Scooter Board and Long Ride. The finished build drifts round a living room seen from above, in the guide's own 3D scene.
+
+- **The room** is new every round: a loop of straights and rounded bends, lined with cushions, book stacks and toy blocks, with a sofa, TV, shelf, armchairs, plants, a rug and a coffee table placed wherever they clear the track. It is all drawn from boxes, cylinders and canvas textures, so it adds no download.
+- **Driving**: the car drives itself. Steer with the ◀ ▶ buttons on screen, or the ← → keys (A and D work too). Holding a turn swings the tail out; the swirly wheels swivel into the slide and leave skid marks.
+- **Scoring**:
+  - A drift earns points as it goes, and the longer it lasts, the higher its multiplier (×1, plus 1 every 1.2 s, up to ×9).
+  - Points are saved when the drift ends.
+  - A crash (a real hit; brushing the cushions doesn't count) loses that drift's unsaved points. The round goes on.
+  - Finishing a lap saves the points mid-drift; a drift still going carries on at once with its multiplier.
+  - A round lasts one minute. When time runs out, the drift in progress is saved.
+- **End screen**: "Bed time!", "Food time!" or "Bath time!", with the score, the best drift, laps, crashes and the best score on this device. **Play again** builds a new room; **Back to the build** (or Esc) returns to the Result slide as it was.
 
 ## Commands
 
@@ -31,7 +45,7 @@ On this Windows machine, run Vitest from PowerShell. Started from Git Bash, it f
 
 ## Putting it on the store
 
-`dist/modu-dreamer.html` is the whole guide: about 976 kB, 303 kB gzipped, with no other requests. Host it anywhere and link to it from the product page:
+`dist/modu-dreamer.html` is the whole guide, game included: about 1,031 kB, 324 kB gzipped, with no other requests. Host it anywhere and link to it from the product page:
 
 ```html
 <script src="https://…/toy-guide-launcher.js" defer></script>
@@ -78,18 +92,24 @@ src/engine/        framework-free three.js engine, toy-agnostic
   Viewer.ts        renderer, studio floor with shadow layer, lights, orbit camera, render on demand
   holes.ts         real holes: openings cut out in the block's material, lined in the block's colour
   thumbnails.ts    catalog thumbnails and part icons
-  minigame.ts      contract for future minigames (they run in this same 3D world)
+  minigame.ts      contract for minigames: they run in this same 3D world and put it back when they stop
+src/games/drift/   Living Room Drift: track and room generator, car physics, scoring and the round
+                   (plain TypeScript), the room's meshes, the HUD, and the Minigame that ties them
+                   to the viewer
+src/icons.ts       UI icons: Material Symbols Rounded, like the store's own (see below)
 src/toys/modu/     MODU parts (dimensions, hole layouts, procedural meshes), colourways,
-                   the 27-build catalog and the 10 authored builds
+                   the 27-build catalog, the 10 authored builds, and which builds have games
 src/ui/            React UI: catalog, builder, step bar, step card, i18n, styles,
                    navigation (the way back to the product page)
 src/products/      one entry per product → one HTML file each
 src/launcher/      the store-side launcher that completes the guide link
-tests/             player, path, tray and navigation tests; validator for every authored build
+tests/             player, path, tray, navigation and drift-game tests; validator for every authored build
 scripts/           single-file build, snapshots, booklet renderer
 ```
 
-`BuildPlayer`, `path`, `tray`, `connections` and `navigation` are plain TypeScript, with no three.js and no DOM, and fully unit-tested.
+`BuildPlayer`, `path`, `tray`, `connections`, `navigation` and the drift game's track, physics, scoring and round are plain TypeScript, with no three.js and no DOM, and fully unit-tested.
+
+**Icons**: hupalupa.store's theme ships T-Soft's own `tsoft-icon` font (`ti-` classes) for cart, heart and arrows, and its header and slider icons are inline Google Material Symbols. The guide inlines Material Symbols too (Rounded, weight 300, Apache-2.0) as SVG paths in `src/icons.ts`, so nothing loads from outside the file.
 
 The UI uses React, bundled inside each HTML file.
 
@@ -113,6 +133,10 @@ Register the build in `AUTHORED` (`src/toys/modu/dreamer.ts`) and run `npm test`
 - every part arrives onto something already there.
 
 Then run `npm run snapshots` and compare the screenshots with the booklet.
+
+### Adding a minigame
+
+A game implements `Minigame` (`src/engine/minigame.ts`) under `src/games/<name>/`. It gets the live viewer, the assembled build and a HUD element, and when it stops it removes what it added and restores what it changed. List its `MinigameDef` in the toy's games (`src/toys/modu/games.ts`); the product entry passes them on as `minigames`, and the Result slide of that build then offers it. The games stay out of `dreamer.ts`, which scripts and tests load in Node.
 
 ### Adding a product
 

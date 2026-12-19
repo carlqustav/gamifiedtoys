@@ -1,5 +1,7 @@
 import type { Build, Lang, Product } from '../engine/kit'
+import type { MinigameDef } from '../engine/minigame'
 import { ageLabel, timeLabel, tr } from './i18n'
+import { Icon } from './Icon'
 import { FINISHED, PARTS, stepOfSlide } from './slides'
 
 interface Props {
@@ -12,11 +14,14 @@ interface Props {
   icons: Readonly<Record<string, string>>
   onReplay?: () => void
   onStart: () => void
+  /** This build's game, if it has one. */
+  game?: MinigameDef
+  onPlay?: () => void
 }
 
 const KIND_ORDER = { block: 0, wheel: 1, caster: 2, peg: 3 } as const
 
-export function StepCard({ lang, build, product, slide, parts, icons, onReplay, onStart }: Props) {
+export function StepCard({ lang, build, product, slide, parts, icons, onReplay, onStart, game, onPlay }: Props) {
   const N = build.steps.length
   const isFinished = slide === FINISHED
   const isParts = slide === PARTS
@@ -38,10 +43,7 @@ export function StepCard({ lang, build, product, slide, parts, icons, onReplay, 
         </span>
         {onReplay && (
           <button type="button" className="gt-link-btn" onClick={onReplay}>
-            <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
-              <path d="M5 12a7 7 0 1 0 2-5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
-              <path d="M5 4v4h4" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
+            <Icon name="replay" size={18} />
             {tr(lang, 'replay')}
           </button>
         )}
@@ -62,25 +64,24 @@ export function StepCard({ lang, build, product, slide, parts, icons, onReplay, 
                 <path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
               </svg>
             </button>
-            {/* Placeholder: games will run in this same 3D scene (see engine/minigame.ts). */}
-            <button type="button" className="gt-btn gt-btn-game" disabled aria-describedby="gt-game-soon">
-              <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
-                <path
-                  d="M7.5 8h9a4.5 4.5 0 0 1 4.4 5.4l-.7 3.4a2.3 2.3 0 0 1-3.9 1.1L14.6 16H9.4l-1.7 1.9a2.3 2.3 0 0 1-3.9-1.1l-.7-3.4A4.5 4.5 0 0 1 7.5 8z"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinejoin="round"
-                />
-                <path d="M8 11v3M6.5 12.5h3" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-                <circle cx="15.5" cy="11.5" r="1.1" fill="currentColor" />
-                <circle cx="17.5" cy="13.5" r="1.1" fill="currentColor" />
-              </svg>
-              <span className="gt-btn-label">{tr(lang, 'minigame')}</span>
-              <span className="gt-soon" id="gt-game-soon">
-                {tr(lang, 'minigameSoon')}
-              </span>
-            </button>
+            {/* Games run in this same 3D scene (see engine/minigame.ts); builds without one show "Soon". */}
+            {game && onPlay ? (
+              <button type="button" className="gt-btn gt-btn-game gt-btn-play" onClick={onPlay}>
+                <Icon name="game" size={24} />
+                <span className="gt-btn-label">{game.title[lang]}</span>
+                <span className="gt-btn-short" aria-hidden="true">
+                  {tr(lang, 'play')}
+                </span>
+              </button>
+            ) : (
+              <button type="button" className="gt-btn gt-btn-game" disabled aria-describedby="gt-game-soon">
+                <Icon name="game" size={24} />
+                <span className="gt-btn-label">{tr(lang, 'minigame')}</span>
+                <span className="gt-soon" id="gt-game-soon">
+                  {tr(lang, 'minigameSoon')}
+                </span>
+              </button>
+            )}
           </div>
         </>
       ) : (

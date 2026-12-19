@@ -1,0 +1,422 @@
+/* Drift game HUD. Sits over the 3D stage; uses the guide's colours and font. */
+.dg {
+  --dg-ink: var(--gt-ink, #2d2620);
+  --dg-muted: var(--gt-muted, #786c62);
+  --dg-surface: var(--gt-surface, #fffdf9);
+  --dg-bg: var(--gt-bg, #f4efe8);
+  --dg-primary: var(--gt-primary, #f5be49);
+  --dg-primary-deep: var(--gt-primary-deep, #e7a92b);
+  --dg-primary-ink: var(--gt-primary-ink, #3a2a05);
+  --dg-shadow: var(--gt-shadow, 0 6px 24px rgba(68, 48, 28, 0.1), 0 1px 3px rgba(68, 48, 28, 0.08));
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  color: var(--dg-ink);
+  font-variant-numeric: tabular-nums;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.dg [hidden] {
+  display: none !important;
+}
+
+:where(.dg) button {
+  pointer-events: auto;
+  font: inherit;
+  cursor: pointer;
+}
+
+.dg-top {
+  position: absolute;
+  top: 10px;
+  left: max(10px, env(safe-area-inset-left));
+  right: max(10px, env(safe-area-inset-right));
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+}
+
+.dg-btn {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--dg-surface);
+  box-shadow: var(--dg-shadow);
+  color: var(--dg-ink);
+}
+
+.dg-time {
+  position: absolute;
+  left: 50%;
+  top: 2px;
+  transform: translateX(-50%);
+  padding: 5px 16px;
+  border-radius: 999px;
+  background: var(--dg-ink);
+  color: #fff;
+  font-size: 22px;
+  font-weight: 700;
+  box-shadow: var(--dg-shadow);
+}
+
+.dg-time:empty {
+  display: none;
+}
+
+.dg-hurry {
+  background: #d9482f;
+}
+
+.dg-score {
+  display: grid;
+  justify-items: end;
+  min-width: 84px;
+  padding: 5px 12px 6px;
+  border-radius: 14px;
+  background: var(--dg-surface);
+  box-shadow: var(--dg-shadow);
+  line-height: 1.15;
+}
+
+.dg-label {
+  color: var(--dg-muted);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.dg-score-n {
+  font-size: 22px;
+}
+
+.dg-lap {
+  color: var(--dg-muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.dg-drift {
+  position: absolute;
+  top: 64px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 5px 16px;
+  border-radius: 999px;
+  background: rgba(45, 38, 32, 0.84);
+  color: #fff;
+  white-space: nowrap;
+}
+
+.dg-drift-label {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  opacity: 0.8;
+}
+
+.dg-mult {
+  display: inline-block;
+  color: var(--dg-primary);
+  font-size: 24px;
+  font-weight: 800;
+}
+
+.dg-pending {
+  font-size: 20px;
+}
+
+.dg-toasts {
+  position: absolute;
+  top: 118px;
+  left: 0;
+  right: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.dg-toast {
+  padding: 4px 16px;
+  border-radius: 999px;
+  background: var(--dg-surface);
+  box-shadow: var(--dg-shadow);
+  color: #2f7a3d;
+  font-size: 22px;
+  font-weight: 800;
+  animation: dg-toast 1.5s ease-out forwards;
+}
+
+.dg-toast-crash {
+  background: #d9482f;
+  color: #fff;
+}
+
+.dg-toast-lap {
+  background: var(--dg-primary);
+  color: var(--dg-primary-ink);
+}
+
+.dg-toast-sub {
+  margin-left: 8px;
+  font-size: 16px;
+  opacity: 0.85;
+}
+
+@keyframes dg-toast {
+  0% {
+    opacity: 0;
+    transform: translateY(8px) scale(0.9);
+  }
+  12% {
+    opacity: 1;
+    transform: none;
+  }
+  75% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+
+.dg-count {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  font-size: 104px;
+  font-weight: 800;
+  text-shadow: 0 4px 28px rgba(45, 38, 32, 0.45);
+}
+
+.dg-pop {
+  animation: dg-pop 0.35s ease-out;
+}
+
+@keyframes dg-pop {
+  0% {
+    transform: scale(1.5);
+    opacity: 0.3;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+.dg-steer {
+  position: absolute;
+  left: max(14px, env(safe-area-inset-left));
+  right: max(14px, env(safe-area-inset-right));
+  bottom: max(14px, env(safe-area-inset-bottom));
+  display: flex;
+  justify-content: space-between;
+}
+
+.dg-steer-btn {
+  width: 88px;
+  height: 88px;
+  background: rgba(255, 253, 249, 0.9);
+  touch-action: none;
+  transition: transform 0.08s, background-color 0.08s;
+}
+
+.dg-steer-btn.dg-on {
+  background: var(--dg-primary);
+  transform: scale(0.93);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .dg-steer-btn {
+    width: 64px;
+    height: 64px;
+    opacity: 0.85;
+  }
+}
+
+.dg-shade {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  overflow: auto;
+  padding: 16px;
+  background: rgba(45, 38, 32, 0.3);
+  pointer-events: auto;
+}
+
+.dg-card {
+  width: min(400px, 100%);
+  padding: 20px 22px 22px;
+  border-radius: 22px;
+  background: var(--dg-surface);
+  box-shadow: var(--dg-shadow);
+  text-align: center;
+}
+
+.dg-card-title {
+  margin: 2px 0 6px;
+  font-size: 26px;
+  font-weight: 700;
+}
+
+.dg-card-lead {
+  margin: 0 0 12px;
+  font-weight: 500;
+  line-height: 1.45;
+}
+
+.dg-how {
+  margin: 0 0 16px;
+  padding-left: 20px;
+  text-align: left;
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.45;
+}
+
+.dg-how li + li {
+  margin-top: 4px;
+}
+
+.dg-cta,
+.dg-secondary {
+  width: 100%;
+  height: 50px;
+  border: 0;
+  border-radius: 14px;
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.dg-cta {
+  background: var(--dg-primary);
+  color: var(--dg-primary-ink);
+  box-shadow: inset 0 -3px 0 var(--dg-primary-deep);
+}
+
+.dg-secondary {
+  height: 46px;
+  background: var(--dg-bg);
+  color: var(--dg-ink);
+}
+
+.dg-actions {
+  display: grid;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.dg-end-icon {
+  display: grid;
+  place-items: center;
+  width: 72px;
+  height: 72px;
+  margin: 0 auto 6px;
+  border-radius: 50%;
+  background: #fff3d6;
+  color: #b07a12;
+}
+
+.dg-kicker {
+  margin: 0;
+  color: var(--dg-muted);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.dg-total {
+  margin: 4px 0 0;
+  font-weight: 700;
+}
+
+.dg-total b {
+  font-size: 42px;
+}
+
+.dg-best {
+  margin: 2px 0 0;
+  color: var(--dg-muted);
+  font-weight: 700;
+}
+
+.dg-new {
+  color: #2f7a3d;
+}
+
+.dg-stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  margin: 14px 0 0;
+}
+
+.dg-stats div {
+  padding: 8px 4px;
+  border-radius: 12px;
+  background: var(--dg-bg);
+}
+
+.dg-stats dt {
+  color: var(--dg-muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.dg-stats dd {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 800;
+}
+
+@media (max-height: 560px) {
+  .dg-how {
+    font-size: 14px;
+  }
+
+  .dg-card {
+    padding: 14px 18px 16px;
+  }
+
+  .dg-end-icon {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dg-toast,
+  .dg-pop {
+    animation: none;
+  }
+
+  .dg-toast {
+    animation: dg-fade 1.5s linear forwards;
+  }
+
+  @keyframes dg-fade {
+    0%,
+    80% {
+      opacity: 1;
+    }
+    100% {
+      opacity: 0;
+    }
+  }
+}

@@ -7,6 +7,7 @@ import { createRoot } from 'react-dom/client'
 import type { Colorway } from '../engine/kit'
 import { colorwayFromSku, findColorway } from '../toys/modu/colorways'
 import { makeDreamer } from '../toys/modu/dreamer'
+import { DREAMER_GAMES } from '../toys/modu/games'
 import { ModuMeshFactory } from '../toys/modu/meshes'
 import { App } from '../ui/App'
 import { loadFonts } from '../ui/fonts'
@@ -17,7 +18,7 @@ import '../ui/styles.css'
 loadFonts()
 
 const params = new URLSearchParams(location.search)
-const product = makeDreamer()
+const product = { ...makeDreamer(), minigames: DREAMER_GAMES }
 const colorway = findColorway(params.get('colorway') ?? colorwayFromSku(params.get('sku'))).id
 // Read before the guide adds history entries of its own.
 const back = wayBack({

@@ -1,18 +1,23 @@
 # CLAUDE.md
 
-3D building guides (and later minigames) for toys sold on hupalupa.store. See README.md for the overview.
+3D building guides and minigames for toys sold on hupalupa.store. See README.md for the overview.
 
 ## Ground rules from the owner
 
 - **Not a standalone site.** This is a feature of hupalupa.store, which runs on T-Soft's v5 theme: vanilla JS, no jQuery. The store is **not** migrating to React: a move is only a possibility "in some future", with no plan or date. Don't describe one as planned or build for one.
-- **One self-contained HTML file per product.** It holds the instructions now and the minigames later. It is a page of its own: the store links to it in the same tab, with no fullscreen, iframe or overlay (owner's decision). `src/launcher/launcher.ts` completes the link with `lang`, colourway or SKU, and `return`. The catalog's back button returns to the product page through the history, or else to `return` (`src/ui/navigation.ts`, which accepts only hupalupa.store and the guide's own site). Nothing may load from outside the file: fonts, data and scripts are all inlined by `vite-plugin-singlefile` in `scripts/build.mjs`.
+- **One self-contained HTML file per product.** It holds the instructions and the minigames. It is a page of its own: the store links to it in the same tab, with no fullscreen, iframe or overlay (owner's decision). `src/launcher/launcher.ts` completes the link with `lang`, colourway or SKU, and `return`. The catalog's back button returns to the product page through the history, or else to `return` (`src/ui/navigation.ts`, which accepts only hupalupa.store and the guide's own site). Nothing may load from outside the file: fonts, data and scripts are all inlined by `vite-plugin-singlefile` in `scripts/build.mjs`.
 - **Slide order in the builder:**
   - 0 = **Result**: the finished build on a turntable, with the Mini game button, which is a placeholder for now.
   - 1 = **Parts**.
   - 2…N+1 = steps 1…N.
   - Helpers live in `src/ui/slides.ts`.
   - URL `step`: absent means Result, `0` means Parts, `n` means step n.
-- **Minigames** will run inside the same three.js world: the live `Viewer` plus the assembled build. The contract is `src/engine/minigame.ts`. None exist yet, so don't invent one unasked.
+- **Minigames** run inside the same three.js world: the live `Viewer` plus the assembled build. The contract is `src/engine/minigame.ts`; a game must put back everything it changes when it stops.
+  - The only game is **Living Room Drift** (`src/games/drift`), on the two swirly-wheel builds: Scooter Board and Long Ride. It was specified by the owner: automatic speed, ◀ ▶ buttons or arrow keys, a randomised living-room track, drift points with a time-based multiplier, a crash loses unsaved points without ending the round, laps save mid-drift and keep the multiplier, one-minute rounds, a "Bed time / Food time" end screen. Keep those rules when changing it.
+  - Don't invent games for other builds unasked; they keep the "Soon" button.
+  - Games are listed in `src/toys/modu/games.ts`, not `dreamer.ts`: scripts and tests load `dreamer.ts` in Node, and games import CSS.
+  - The car tuning (`SWIRLY`, `HALF_WIDTH`, `CRASH_SPEED`) was chosen so a careful driver with on/off keys never crashes (`tests/drift.test.ts`). Re-run that test after changing any of them.
+- **Icons** are Material Symbols Rounded, weight 300, inlined in `src/icons.ts`, matching the store's inline Material Symbols. Add new ones from Google's repo, copying the path data exactly.
 - **The other 17 booklet builds** stay "3D soon" until the owner approves the look of the 10 authored ones.
 
 ## Commands
@@ -24,9 +29,11 @@
   - every slide of every build, with a contact sheet per build;
   - mid-animation frames;
   - a phone-sized pass;
-  - the demo product page going to the guide and back, in the same tab and in a new one.
+  - the demo product page going to the guide and back, in the same tab and in a new one;
+  - the drift game on both swirly-wheel builds, desktop and phone, in a seeded room: steering, drifting, the end screen, Play again, and the guide restored after Esc.
 
-  Console errors and broken navigation fail the run. Look at the images after any visual change.
+  Console errors, broken navigation and failed game checks fail the run. Look at the images after any visual change.
+- In-page scripts passed to `page.evaluate` must not contain named inner functions: tsx adds `__name()` calls the page doesn't have. Pass a string instead (see `PILOT` in `scripts/snapshots.ts`).
 - **Deploys:** every push to `main` runs `npm ci`, `npm test` and `npm run build` on Linux, then publishes `dist/` to GitHub Pages (`.github/workflows/deploy.yml`). A red test keeps the old site up.
 - `npm run booklet -- <pdf>`: renders MODU's booklet to `reference/booklet/`. The `reference/` folder is gitignored, because the booklet is MODU's material. Diagrams for build N are on PDF page (N+1)/2.
 

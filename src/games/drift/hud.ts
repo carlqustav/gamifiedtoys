@@ -1,0 +1,264 @@
+// The drift game's HUD, in plain DOM over the canvas: timer, score, lap,
+// the running drift, toasts, the steering buttons, and the start and end cards.
+import type { Lang } from '../../engine/kit'
+import { iconSvg, type IconName } from '../../icons'
+import './drift.css'
+import { ENDINGS, formatPoints, say, type DriftKey } from './text'
+
+function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, parent?: HTMLElement, text?: string): HTMLElementTagNameMap[K] {
+  const e = document.createElement(tag)
+  e.className = cls
+  if (text !== undefined) e.textContent = text
+  parent?.appendChild(e)
+  return e
+}
+
+function iconButton(cls: string, icon: IconName, label: string, parent: HTMLElement, size = 28): HTMLButtonElement {
+  const b = el('button', cls, parent)
+  b.type = 'button'
+  b.setAttribute('aria-label', label)
+  b.title = label
+  b.innerHTML = iconSvg(icon, size)
+  return b
+}
+
+export interface HudState {
+  timeLeft: number
+  score: number
+  lap: number
+  drifting: boolean
+  multiplier: number
+  pending: number
+}
+
+export interface EndStats {
+  score: number
+  best: number
+  previousBest: number
+  bestDrift: number
+  laps: number
+  crashes: number
+}
+
+export class DriftHud {
+  readonly root: HTMLElement
+  /** Steering held on screen: -1 right, 1 left, 0 none. */
+  readonly held = { left: false, right: false }
+  private readonly lang: Lang
+  private readonly time: HTMLElement
+  private readonly score: HTMLElement
+  private readonly lap: HTMLElement
+  private readonly drift: HTMLElement
+  private readonly mult: HTMLElement
+  private readonly pending: HTMLElement
+  private readonly toasts: HTMLElement
+  private readonly count: HTMLElement
+  private readonly steer: HTMLElement
+  private card: HTMLElement | null = null
+  private last = { time: '', score: '', lap: '', mult: '', pending: '', drifting: false }
+
+  constructor(host: HTMLElement, lang: Lang, onExit: () => void) {
+    this.lang = lang
+    const root = el('div', 'dg')
+    this.root = root
+
+    const top = el('div', 'dg-top', root)
+    iconButton('dg-btn dg-exit', 'close', this.say('exit'), top, 26).addEventListener('click', onExit)
+    this.time = el('div', 'dg-time', top)
+    this.time.setAttribute('role', 'timer')
+    const sc = el('div', 'dg-score', top)
+    el('span', 'dg-label', sc, this.say('score'))
+    this.score = el('b', 'dg-score-n', sc, '0')
+    this.lap = el('span', 'dg-lap', sc)
+
+    this.drift = el('div', 'dg-drift', root)
+    this.drift.hidden = true
+    el('span', 'dg-drift-label', this.drift, this.say('drift'))
+    this.mult = el('span', 'dg-mult', this.drift)
+    this.pending = el('b', 'dg-pending', this.drift)
+
+    this.toasts = el('div', 'dg-toasts', root)
+    this.toasts.setAttribute('aria-live', 'polite')
+    this.count = el('div', 'dg-count', root)
+    this.count.hidden = true
+
+    this.steer = el('div', 'dg-steer', root)
+    this.steer.hidden = true
+    for (const side of ['left', 'right'] as const) {
+      const b = iconButton(`dg-btn dg-steer-btn dg-${side}`, side === 'left' ? 'chevronLeft' : 'chevronRight', this.say(side), this.steer, 56)
+      const down = (e: PointerEvent) => {
+        e.preventDefault()
+        b.setPointerCapture?.(e.pointerId)
+        this.held[side] = true
+        b.classList.add('dg-on')
+      }
+      const up = () => {
+        this.held[side] = false
+        b.classList.remove('dg-on')
+      }
+      b.addEventListener('pointerdown', down)
+      b.addEventListener('pointerup', up)
+      b.addEventListener('pointercancel', up)
+      b.addEventListener('lostpointercapture', up)
+      b.addEventListener('contextmenu', (e) => e.preventDefault())
+      // Keyboard users steer with the arrow keys; keep the buttons out of the tab order.
+      b.tabIndex = -1
+    }
+    host.appendChild(root)
+  }
+
+  private say(key: DriftKey, vars?: Record<string, string | number>): string {
+    return say(this.lang, key, vars)
+  }
+
+  private points(n: number): string {
+    return formatPoints(this.lang, n)
+  }
+
+  setPlaying(on: boolean): void {
+    this.steer.hidden = !on
+    this.root.classList.toggle('dg-playing', on)
+    if (!on) {
+      this.held.left = false
+      this.held.right = false
+      for (const b of this.steer.querySelectorAll('.dg-on')) b.classList.remove('dg-on')
+    }
+  }
+
+  update(s: HudState): void {
+    const secs = Math.ceil(s.timeLeft)
+    const time = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`
+    if (time !== this.last.time) {
+      this.time.textContent = time
+      this.time.classList.toggle('dg-hurry', secs <= 10 && secs > 0)
+      this.last.time = time
+    }
+    const score = this.points(s.score)
+    if (score !== this.last.score) {
+      this.score.textContent = score
+      this.last.score = score
+    }
+    const lap = this.say('lap', { n: s.lap })
+    if (lap !== this.last.lap) {
+      this.lap.textContent = lap
+      this.last.lap = lap
+    }
+    if (s.drifting !== this.last.drifting) {
+      this.drift.hidden = !s.drifting
+      this.last.drifting = s.drifting
+    }
+    if (s.drifting) {
+      const mult = `×${s.multiplier}`
+      if (mult !== this.last.mult) {
+        this.mult.textContent = mult
+        this.mult.classList.remove('dg-pop')
+        void this.mult.offsetWidth
+        this.mult.classList.add('dg-pop')
+        this.last.mult = mult
+      }
+      const pending = `+${this.points(s.pending)}`
+      if (pending !== this.last.pending) {
+        this.pending.textContent = pending
+        this.last.pending = pending
+      }
+    } else this.last.mult = ''
+  }
+
+  toast(kind: 'bank' | 'crash' | 'lap', text: string, sub?: string): void {
+    const t = el('div', `dg-toast dg-toast-${kind}`, this.toasts, text)
+    if (sub) el('span', 'dg-toast-sub', t, sub)
+    const drop = () => t.remove()
+    t.addEventListener('animationend', drop)
+    setTimeout(drop, 2000)
+    while (this.toasts.children.length > 3) this.toasts.firstElementChild!.remove()
+  }
+
+  bank(points: number, multiplier: number): void {
+    this.toast('bank', `+${this.points(points)}`, multiplier > 1 ? `×${multiplier}` : undefined)
+  }
+
+  crash(lost: number): void {
+    this.toast('crash', this.say('crash'), lost > 0 ? `−${this.points(lost)}` : undefined)
+  }
+
+  lapDone(n: number): void {
+    this.toast('lap', this.say('lapDone', { n }))
+  }
+
+  showCount(n: number | 'go'): void {
+    this.count.hidden = false
+    this.count.textContent = n === 'go' ? this.say('go') : String(n)
+    this.count.classList.remove('dg-pop')
+    void this.count.offsetWidth
+    this.count.classList.add('dg-pop')
+    if (n === 'go') setTimeout(() => (this.count.hidden = true), 700)
+  }
+
+  private openCard(cls: string): HTMLElement {
+    this.closeCard()
+    const shade = el('div', 'dg-shade', this.root)
+    const card = el('div', `dg-card ${cls}`, shade)
+    card.setAttribute('role', 'dialog')
+    card.setAttribute('aria-modal', 'true')
+    this.card = shade
+    return card
+  }
+
+  closeCard(): void {
+    this.card?.remove()
+    this.card = null
+  }
+
+  intro(onStart: () => void): void {
+    const card = this.openCard('dg-intro')
+    const h = el('h2', 'dg-card-title', card, this.say('title'))
+    h.id = 'dg-title'
+    card.setAttribute('aria-labelledby', h.id)
+    el('p', 'dg-card-lead', card, this.say('intro'))
+    const list = el('ul', 'dg-how', card)
+    for (const k of ['howSteer', 'howDrift', 'howBank', 'howTime'] as const) el('li', '', list, this.say(k))
+    const go = el('button', 'dg-cta', card, this.say('start'))
+    go.type = 'button'
+    go.addEventListener('click', onStart)
+    go.focus({ preventScroll: true })
+  }
+
+  end(stats: EndStats, endingIndex: number, onAgain: () => void, onBack: () => void): void {
+    const ending = ENDINGS[endingIndex % ENDINGS.length]
+    const card = this.openCard('dg-end')
+    const icon = el('div', 'dg-end-icon', card)
+    icon.innerHTML = iconSvg(ending.icon, 44)
+    el('p', 'dg-kicker', card, this.say('timeUp'))
+    const h = el('h2', 'dg-card-title', card, ending.title[this.lang])
+    h.id = 'dg-end-title'
+    card.setAttribute('aria-labelledby', h.id)
+    el('p', 'dg-card-lead', card, ending.line[this.lang])
+    const total = el('p', 'dg-total', card)
+    el('b', '', total, this.points(stats.score))
+    el('span', '', total, ` ${this.say('points')}`)
+    if (stats.score > 0 && stats.score >= stats.best && stats.score > stats.previousBest) el('p', 'dg-best dg-new', card, this.say('newBest'))
+    else if (stats.best > 0) el('p', 'dg-best', card, this.say('yourBest', { n: this.points(stats.best) }))
+    const dl = el('dl', 'dg-stats', card)
+    for (const [k, v] of [
+      ['bestDrift', this.points(stats.bestDrift)],
+      ['laps', String(stats.laps)],
+      ['crashes', String(stats.crashes)],
+    ] as const) {
+      const row = el('div', '', dl)
+      el('dt', '', row, this.say(k))
+      el('dd', '', row, v)
+    }
+    const actions = el('div', 'dg-actions', card)
+    const again = el('button', 'dg-cta', actions, this.say('again'))
+    again.type = 'button'
+    again.addEventListener('click', onAgain)
+    const back = el('button', 'dg-secondary', actions, this.say('back'))
+    back.type = 'button'
+    back.addEventListener('click', onBack)
+    again.focus({ preventScroll: true })
+  }
+
+  dispose(): void {
+    this.root.remove()
+  }
+}

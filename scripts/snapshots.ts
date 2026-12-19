@@ -5,8 +5,11 @@
 //
 // Writes, per authored build, every slide (finished build, parts, each step)
 // plus a contact sheet; mid-animation frames (step, long jumps both ways, a
-// click during an animation); a phone-sized pass; and the demo product page
-// going to the guide and back. Console errors and broken navigation fail the run.
+// click during an animation); a phone-sized pass; the demo product page
+// going to the guide and back; and the drift game on the swirly-wheel builds
+// (desktop and phone: steering, drifting, the end screen, Play again, and the
+// guide restored after Esc). Console errors, broken navigation and failed
+// game checks fail the run.
 import { createReadStream, existsSync, mkdirSync, statSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { extname, join, resolve } from 'node:path'
@@ -233,6 +236,136 @@ const authored = DREAMER_BUILDS.filter((b) => AUTHORED[b.id])
   await tab.waitForSelector('[data-build]')
   check((await tab.locator('.gt-leave').count()) === 0, 'a return URL on another site got a back button')
   await ctx.close()
+}
+
+// ── 5. The drift game on the swirly-wheel builds ────────────────────────────
+// Seeded Math.random, so the rooms are the same every run. The pilot steers
+// with on/off keys towards a point ahead on the track, like a player would.
+const SEEDED_RANDOM = `(() => {
+  let a = 20261219;
+  Math.random = function () {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+})()`
+const PILOT = `(() => {
+  const w = window;
+  function tick() {
+    const mg = w.__toyGuide && w.__toyGuide.game;
+    if (!mg) return;
+    const g = mg.game, P = g.track.points, n = P.length;
+    let bi = 0, bd = Infinity;
+    for (let i = 0; i < n; i++) {
+      const d = (P[i][0] - g.car.x) ** 2 + (P[i][1] - g.car.y) ** 2;
+      if (d < bd) { bd = d; bi = i; }
+    }
+    const T = P[(bi + 26) % n];
+    const want = Math.atan2(T[1] - g.car.y, T[0] - g.car.x);
+    const dir = Math.hypot(g.car.vx, g.car.vy) > 30 ? Math.atan2(g.car.vy, g.car.vx) : g.car.heading;
+    const e = Math.atan2(Math.sin(want - dir), Math.cos(want - dir));
+    mg.keys.left = e > 0.12;
+    mg.keys.right = e < -0.12;
+    requestAnimationFrame(tick);
+  }
+  tick();
+})()`
+for (const [id, lang, viewport] of [
+  ['scooter-board', 'en', { width: 1280, height: 800 }],
+  ['long-ride', 'tr', { width: 390, height: 844 }],
+] as const) {
+  const phone = viewport.width < 600
+  const ctx = await browser.newContext({ viewport, deviceScaleFactor: phone ? 2 : 1, isMobile: phone, hasTouch: phone })
+  const page = await ctx.newPage()
+  watch(page, `game ${id}`)
+  const check = (ok: boolean, what: string) => ok || errors.push(`game ${id}: ${what}`)
+  const state = () =>
+    page.evaluate(() => {
+      const t = (window as unknown as { __toyGuide: any }).__toyGuide
+      const g = t.game?.game
+      return {
+        playing: !!t.game,
+        heading: g?.car.heading as number,
+        timeLeft: g?.timeLeft as number,
+        multiplier: g?.score.multiplier as number,
+        score: g?.score.banked as number,
+        seed: g?.track.seed as number,
+        fov: t.viewer.camera.fov as number,
+        root: t.assembly.root.position.toArray() as number[],
+        floor: t.viewer.scene.getObjectByName('floor').visible as boolean,
+        fog: !!t.viewer.scene.fog,
+        hud: document.querySelector('.gt-game-hud')!.childElementCount,
+      }
+    })
+  await page.addInitScript(SEEDED_RANDOM)
+  await page.goto(`${base}/modu-dreamer.html?lang=${lang}&build=${id}`)
+  await idle(page)
+  const name = (n: string) => `game-${id}-${n}`
+  await shot(page, name('1-result'))
+
+  await page.click('.gt-btn-play')
+  await page.waitForSelector('.dg-intro')
+  await page.waitForTimeout(300)
+  await shot(page, name('2-intro'))
+  await page.click('.dg-intro .dg-cta')
+  await page.waitForTimeout(3300)
+  // Holding the on-screen left button turns the car left.
+  const before = await state()
+  const left = page.locator('.dg-left')
+  await left.dispatchEvent('pointerdown', { pointerId: 1 })
+  await page.waitForTimeout(400)
+  await left.dispatchEvent('pointerup', { pointerId: 1 })
+  check((await state()).heading > before.heading + 0.2, 'the left button did not steer left')
+  // Arrow keys steer the car and leave the guide's slides alone.
+  const url = page.url()
+  await page.keyboard.down('ArrowRight')
+  await page.waitForTimeout(250)
+  await page.keyboard.up('ArrowRight')
+  check(page.url() === url && (await page.locator('.gt-stepbar').isHidden()), 'an arrow key reached the guide during the game')
+
+  await page.evaluate(PILOT)
+  await page.waitForFunction(() => (window as any).__toyGuide.game.game.score.multiplier >= 2, null, { timeout: 15000 }).catch(() => check(false, 'no drift with a multiplier in 15 s'))
+  await shot(page, name('3-drift'))
+  await page.waitForTimeout(5000)
+  await shot(page, name('4-later'))
+  const mid = await state()
+  check(mid.score > 0, 'no points banked after ~10 s of driving')
+
+  // Skip to the end of the minute.
+  await page.evaluate(() => ((window as any).__toyGuide.game.game.timeLeft = 1))
+  await page.waitForSelector('.dg-end', { timeout: 10000 })
+  await page.waitForTimeout(400)
+  await shot(page, name('5-end'))
+  const end = await state()
+  check(end.timeLeft === 0 && end.score >= mid.score, 'the round did not end with its points')
+
+  // Play again: a new room and a fresh minute.
+  await page.click('.dg-end .dg-cta')
+  await page.waitForSelector('.dg-count:not([hidden])')
+  const again = await state()
+  check(again.seed !== end.seed && again.timeLeft === 60 && again.score === 0, 'Play again did not start a new round in a new room')
+
+  // Esc ends the game and puts the guide back as it was.
+  await page.keyboard.press('Escape')
+  await page.waitForSelector('.gt-card-finished')
+  await page.waitForTimeout(300)
+  const after = await state()
+  check(!after.playing && after.fov === 32 && after.root.every((v) => v === 0) && after.floor && after.fog && after.hud === 0, `the guide was not restored: ${JSON.stringify(after)}`)
+  check(new URL(page.url()).searchParams.get('build') === id, 'Esc left the build instead of the game')
+  await shot(page, name('6-back'))
+  await sheet(`sheet-game-${id}`, ['1-result', '2-intro', '3-drift', '4-later', '5-end', '6-back'].map(name), 3)
+  await ctx.close()
+}
+{
+  // A build without a game keeps the disabled "Soon" button.
+  const page = await browser.newPage({ viewport: { width: 1280, height: 800 } })
+  watch(page, 'no game')
+  await page.goto(`${base}/modu-dreamer.html?lang=en&build=rocker`)
+  await idle(page)
+  if ((await page.locator('.gt-btn-play').count()) !== 0 || !(await page.locator('.gt-btn-game[disabled]').isVisible())) errors.push('rocker: expected the disabled "Soon" game button')
+  await page.close()
 }
 
 await browser.close()

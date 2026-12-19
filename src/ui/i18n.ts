@@ -24,6 +24,7 @@ const STRINGS = {
   startBuilding: { tr: 'Kurmaya başla', en: 'Start building' },
   minigame: { tr: 'Mini oyun', en: 'Mini game' },
   minigameSoon: { tr: 'Yakında', en: 'Soon' },
+  play: { tr: 'Oyna', en: 'Play' },
   step: { tr: 'Adım {n}/{total}', en: 'Step {n} of {total}' },
   prev: { tr: 'Önceki adım', en: 'Previous step' },
   next: { tr: 'Sonraki adım', en: 'Next step' },

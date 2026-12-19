@@ -337,6 +337,34 @@ a:focus-visible,
   position: absolute;
   right: 12px;
   bottom: 12px;
+  color: var(--gt-ink);
+}
+
+/* A game's HUD (see src/games) over the canvas. */
+.gt-game-hud {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.gt-game-hud:empty {
+  display: none;
+}
+
+/* While a game runs, the 3D stage takes the whole builder. */
+.gt-builder.gt-playing {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+}
+
+.gt-playing .gt-card,
+.gt-playing .gt-stepbar,
+.gt-playing .gt-reset {
+  display: none;
+}
+
+.gt-playing .gt-stage canvas {
+  cursor: default;
 }
 
 .gt-nowebgl {
@@ -613,6 +641,18 @@ a:focus-visible,
   cursor: default;
 }
 
+/* A build with a game: a solid button beside "Start building". */
+.gt-btn-play {
+  border: 0;
+  background: var(--gt-ink);
+  color: var(--gt-surface);
+  box-shadow: inset 0 -3px 0 #000;
+}
+
+.gt-btn-short {
+  display: none;
+}
+
 .gt-soon {
   padding: 2px 8px;
   border-radius: 999px;
@@ -669,6 +709,10 @@ a:focus-visible,
 
   .gt-btn-game {
     padding: 0 12px;
+  }
+
+  .gt-btn-play .gt-btn-short {
+    display: inline;
   }
 
   .gt-btn-game .gt-btn-label {

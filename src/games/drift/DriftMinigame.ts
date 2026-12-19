@@ -1,0 +1,409 @@
+// "Living Room Drift": the finished build, on its swirly wheels, drifting
+// round a randomised living room seen from above. Runs inside the guide's own
+// viewer (see engine/minigame.ts): it hides the studio floor, takes over the
+// camera, moves the assembled build as the car, and puts all of that back
+// when it stops.
+import { Quaternion, Vector3, type Fog, type Object3D } from 'three'
+import type { Minigame, MinigameContext, MinigameDef } from '../../engine/minigame'
+import { DriftGame, type GameEvent } from './game'
+import { DriftHud } from './hud'
+import { Room } from './room'
+import { DRIFT_SLIP, DRIFT_SPEED } from './score'
+import { DRIFT_TEXT } from './text'
+import { generateTrack } from './track'
+
+export interface DriftOptions {
+  /** Part types that swivel like casters while the car slides. */
+  readonly casterTypes?: readonly string[]
+  /** The build's front is towards +x (1, default) or -x (-1). */
+  readonly forward?: 1 | -1
+}
+
+export function driftMinigame(build: string, opts: DriftOptions = {}): MinigameDef {
+  return { build, title: DRIFT_TEXT.title, create: () => new DriftMinigame(opts) }
+}
+
+const FOV = 40
+/** Camera tilt: angle of the view above the floor. */
+const PITCH = (62 * Math.PI) / 180
+/** The camera keeps at least this much of the room in view around the car (half-extents, cm). */
+const VIEW_HALF_W = 180
+const VIEW_HALF_H = 165
+const SUN_OFFSET = new Vector3(45, 110, 70)
+const UP = new Vector3(0, 1, 0)
+const BEST_KEY = 'toyGuide.drift.best.'
+/** A skid mark runs from where the wheel was to where it is, once it has moved this far (cm). */
+const SKID_STEP = 4
+
+type Stage = 'intro' | 'playing' | 'ending' | 'end'
+
+interface Saved {
+  fov: number
+  camPos: Vector3
+  target: Vector3
+  controls: { enabled: boolean; damping: boolean; autoRotate: boolean; minDistance: number; maxDistance: number; maxPolarAngle: number }
+  fog: Fog | null
+  hidden: Object3D[]
+  sun: { pos: Vector3; target: Vector3; l: number; r: number; t: number; b: number }
+  root: { pos: Vector3; quat: Quaternion }
+  casters: Map<Object3D, Quaternion>
+}
+
+class DriftMinigame implements Minigame {
+  private readonly opts: DriftOptions
+  private ctx: MinigameContext | null = null
+  private saved: Saved | null = null
+  private hud: DriftHud | null = null
+  private room: Room | null = null
+  private game: DriftGame | null = null
+  private stage: Stage = 'intro'
+  private unhook: (() => void) | null = null
+  private readonly keys = { left: false, right: false }
+  private readonly look = new Vector3()
+  /** Build-local centre of the car's footprint. */
+  private readonly centre = new Vector3()
+  private casters: { obj: Object3D; base: Quaternion; swivel: number; mark: Vector3 | null }[] = []
+  private endTimer = 0
+  private rounds = 0
+  private readonly onKeyDown = (e: KeyboardEvent) => this.key(e, true)
+  private readonly onKeyUp = (e: KeyboardEvent) => this.key(e, false)
+  private readonly onBlur = () => {
+    this.keys.left = false
+    this.keys.right = false
+  }
+
+  constructor(opts: DriftOptions) {
+    this.opts = opts
+  }
+
+  start(ctx: MinigameContext): void {
+    this.ctx = ctx
+    const { viewer, assembly } = ctx
+    const c = viewer.controls
+    const scene = viewer.scene
+    const hidden = ['floor', 'floor-shadows'].map((n) => scene.getObjectByName(n)).filter((o): o is Object3D => !!o && o.visible)
+    const sc = viewer.sun.shadow.camera
+    const types = new Set(this.opts.casterTypes ?? [])
+    const casters = new Map<Object3D, Quaternion>()
+    for (const p of ctx.build.parts) {
+      if (!types.has(p.type)) continue
+      const obj = assembly.root.getObjectByName(p.id)
+      if (obj) casters.set(obj, obj.quaternion.clone())
+    }
+    this.saved = {
+      fov: viewer.camera.fov,
+      camPos: viewer.camera.position.clone(),
+      target: c.target.clone(),
+      controls: {
+        enabled: c.enabled,
+        damping: c.enableDamping,
+        autoRotate: c.autoRotate,
+        minDistance: c.minDistance,
+        maxDistance: c.maxDistance,
+        maxPolarAngle: c.maxPolarAngle,
+      },
+      fog: scene.fog as Fog | null,
+      hidden,
+      sun: { pos: viewer.sun.position.clone(), target: viewer.sun.target.position.clone(), l: sc.left, r: sc.right, t: sc.top, b: sc.bottom },
+      root: { pos: assembly.root.position.clone(), quat: assembly.root.quaternion.clone() },
+      casters,
+    }
+    this.casters = [...casters].map(([obj, base]) => ({ obj, base, swivel: 0, mark: null }))
+
+    for (const o of hidden) o.visible = false
+    scene.fog = null
+    c.enabled = false
+    c.enableDamping = false
+    c.autoRotate = false
+    c.minDistance = 1
+    c.maxDistance = 5000
+    c.maxPolarAngle = Math.PI / 2
+    viewer.camera.fov = FOV
+    viewer.camera.updateProjectionMatrix()
+
+    const b = assembly.buildBounds
+    this.centre.set((b.min[0] + b.max[0]) / 2, 0, (b.min[2] + b.max[2]) / 2)
+
+    this.hud = new DriftHud(ctx.hud, ctx.lang, () => ctx.exit())
+    window.addEventListener('keydown', this.onKeyDown, true)
+    window.addEventListener('keyup', this.onKeyUp, true)
+    window.addEventListener('blur', this.onBlur)
+    this.unhook = viewer.addHook((dt) => this.frame(dt))
+
+    this.newRound()
+    this.stage = 'intro'
+    this.hud.intro(() => this.play())
+  }
+
+  stop(): void {
+    const ctx = this.ctx
+    const s = this.saved
+    if (!ctx || !s) return
+    this.unhook?.()
+    window.removeEventListener('keydown', this.onKeyDown, true)
+    window.removeEventListener('keyup', this.onKeyUp, true)
+    window.removeEventListener('blur', this.onBlur)
+    this.hud?.dispose()
+    this.room?.dispose()
+    const { viewer, assembly } = ctx
+    for (const o of s.hidden) o.visible = true
+    viewer.scene.fog = s.fog
+    const c = viewer.controls
+    c.enabled = s.controls.enabled
+    c.enableDamping = s.controls.damping
+    c.autoRotate = s.controls.autoRotate
+    c.minDistance = s.controls.minDistance
+    c.maxDistance = s.controls.maxDistance
+    c.maxPolarAngle = s.controls.maxPolarAngle
+    viewer.camera.fov = s.fov
+    viewer.camera.updateProjectionMatrix()
+    viewer.camera.position.copy(s.camPos)
+    c.target.copy(s.target)
+    const sun = viewer.sun
+    sun.position.copy(s.sun.pos)
+    sun.target.position.copy(s.sun.target)
+    const sc = sun.shadow.camera
+    sc.left = s.sun.l
+    sc.right = s.sun.r
+    sc.top = s.sun.t
+    sc.bottom = s.sun.b
+    sc.updateProjectionMatrix()
+    assembly.root.position.copy(s.root.pos)
+    assembly.root.quaternion.copy(s.root.quat)
+    for (const [obj, q] of s.casters) obj.quaternion.copy(q)
+    viewer.invalidate()
+    this.ctx = null
+    this.saved = null
+    this.hud = null
+    this.room = null
+    this.game = null
+    this.unhook = null
+  }
+
+  /** A fresh room and car on the start line; the round waits for play(). */
+  private newRound(): void {
+    const ctx = this.ctx!
+    this.room?.dispose()
+    const track = generateTrack(Math.floor(Math.random() * 0xffffffff))
+    this.room = new Room(track)
+    ctx.viewer.add(this.room.group)
+    const b = ctx.assembly.buildBounds
+    const long = (b.max[0] - b.min[0]) / 2
+    const wide = (b.max[2] - b.min[2]) / 2
+    this.game = new DriftGame(track, { halfLength: long, halfWidth: wide })
+    for (const c of this.casters) {
+      c.swivel = -Math.PI / 2
+      c.mark = null
+    }
+    this.placeCar(0)
+    this.follow(0, true)
+    this.hud!.update(this.hudState())
+    ctx.viewer.invalidate()
+  }
+
+  private play(): void {
+    this.hud!.closeCard()
+    this.hud!.setPlaying(true)
+    this.hud!.showCount(3)
+    this.stage = 'playing'
+    this.ctx!.viewer.invalidate()
+  }
+
+  private again(): void {
+    this.rounds++
+    this.newRound()
+    this.play()
+  }
+
+  private key(e: KeyboardEvent, down: boolean): void {
+    if (e.target instanceof HTMLElement && e.target.closest('input, textarea, select')) return
+    const k = e.key
+    if (k === 'ArrowLeft' || k === 'a' || k === 'A') this.keys.left = down
+    else if (k === 'ArrowRight' || k === 'd' || k === 'D') this.keys.right = down
+    else if (k === 'Escape') {
+      if (down) this.ctx?.exit()
+    } else if (k === 'ArrowUp' || k === 'ArrowDown' || k === ' ') {
+      // Don't let the page or the guide react underneath; space still presses focused buttons.
+      if (k !== ' ') e.preventDefault()
+      e.stopPropagation()
+      return
+    } else return
+    e.preventDefault()
+    e.stopPropagation()
+    // An arrow key on the intro card starts the round.
+    if (down && this.stage === 'intro' && k !== 'Escape') this.play()
+    this.ctx?.viewer.invalidate()
+  }
+
+  private steering(): number {
+    const h = this.hud!.held
+    return (this.keys.left || h.left ? 1 : 0) - (this.keys.right || h.right ? 1 : 0)
+  }
+
+  private frame(dt: number): boolean {
+    const game = this.game
+    const hud = this.hud
+    if (!game || !hud) return false
+    if (this.stage === 'playing' || this.stage === 'ending') {
+      const events = game.update(dt, this.steering())
+      for (const e of events) this.onEvent(e)
+      if (this.stage === 'ending') {
+        this.endTimer -= dt
+        if (this.endTimer <= 0) this.showEnd()
+      }
+    }
+    this.placeCar(dt)
+    const settling = this.follow(dt, false)
+    hud.update(this.hudState())
+    return this.stage === 'playing' || this.stage === 'ending' || settling
+  }
+
+  private hudState() {
+    const g = this.game!
+    return {
+      timeLeft: g.timeLeft,
+      score: g.score.banked,
+      lap: g.lap,
+      drifting: g.phase === 'running' && g.score.active && g.score.pending > 0,
+      multiplier: g.score.multiplier,
+      pending: g.score.pending,
+    }
+  }
+
+  private onEvent(e: GameEvent): void {
+    const hud = this.hud!
+    switch (e.type) {
+      case 'count':
+        hud.showCount(e.n)
+        break
+      case 'go':
+        hud.showCount('go')
+        break
+      case 'bank':
+        hud.bank(e.points, e.multiplier)
+        break
+      case 'crash':
+        hud.crash(e.lost)
+        break
+      case 'lap':
+        hud.lapDone(e.lap)
+        break
+      case 'over':
+        hud.setPlaying(false)
+        this.stage = 'ending'
+        this.endTimer = 1.3
+        break
+    }
+  }
+
+  private showEnd(): void {
+    const g = this.game!
+    const id = this.ctx!.build.id
+    const score = g.score.banked
+    let previous = 0
+    try {
+      previous = Number(localStorage.getItem(BEST_KEY + id)) || 0
+      if (score > previous) localStorage.setItem(BEST_KEY + id, String(score))
+    } catch {
+      // Storage can be off (private mode); the best score is then this session's.
+    }
+    this.stage = 'end'
+    this.hud!.end(
+      { score, best: Math.max(score, previous), previousBest: previous, bestDrift: g.score.best, laps: g.laps, crashes: g.crashes },
+      Math.floor(Math.random() * 3) + this.rounds,
+      () => this.again(),
+      () => this.ctx?.exit(),
+    )
+  }
+
+  /** Move the build to the car's pose and swivel its casters into the slide. */
+  private placeCar(dt: number): void {
+    const ctx = this.ctx!
+    const g = this.game!
+    const car = g.car
+    const root = ctx.assembly.root
+    const turn = car.heading + (this.opts.forward === -1 ? Math.PI : 0)
+    root.quaternion.setFromAxisAngle(UP, turn)
+    // World = R·local + position; put the footprint centre on the car.
+    const c = this.centre.clone().applyQuaternion(root.quaternion)
+    root.position.set(car.x - c.x, 0, -car.y - c.z)
+
+    if (!this.casters.length) return
+    const speed = g.speed
+    // Direction of travel in the build's own frame, as an angle from its +x.
+    const beta = g.slip + (this.opts.forward === -1 ? Math.PI : 0)
+    const want = beta - Math.PI / 2
+    const k = dt > 0 ? 1 - Math.exp(-14 * dt) : 1
+    const q = new Quaternion()
+    const sliding = g.phase === 'running' && Math.abs(g.slip) > DRIFT_SLIP && speed > DRIFT_SPEED
+    if (sliding) root.updateMatrixWorld()
+    const pos = new Vector3()
+    for (const cs of this.casters) {
+      if (speed > 15) {
+        let d = want - cs.swivel
+        d = Math.atan2(Math.sin(d), Math.cos(d))
+        cs.swivel += d * k
+      }
+      cs.obj.quaternion.copy(cs.base).multiply(q.setFromAxisAngle(UP, cs.swivel))
+      if (!sliding || !this.room) {
+        cs.mark = null
+        continue
+      }
+      cs.obj.getWorldPosition(pos)
+      if (!cs.mark) cs.mark = pos.clone()
+      const dx = pos.x - cs.mark.x
+      const dz = pos.z - cs.mark.z
+      const len = Math.hypot(dx, dz)
+      if (len >= SKID_STEP) {
+        this.room.skid((pos.x + cs.mark.x) / 2, (pos.z + cs.mark.z) / 2, Math.atan2(-dz, dx), len + 1)
+        cs.mark.copy(pos)
+      }
+    }
+  }
+
+  /** Top-down chase camera; returns true while it is still catching up. */
+  private follow(dt: number, snap: boolean): boolean {
+    const ctx = this.ctx!
+    const { viewer } = ctx
+    const car = this.game!.car
+    const lead = 0.4
+    const goal = new Vector3(car.x + car.vx * lead, 0, -(car.y + car.vy * lead))
+    const half = (FOV * Math.PI) / 360
+    const tanV = Math.tan(half)
+    const dist = Math.max(VIEW_HALF_H / tanV, VIEW_HALF_W / (tanV * viewer.aspect))
+
+    // Keep the room filling the view: stop following before the far wall,
+    // near wall or side walls would bring the studio floor into the picture.
+    // When the room is smaller than the view (tall phones), centre it.
+    const h = Math.sin(PITCH) * dist
+    const back = Math.cos(PITCH) * dist
+    const far = h / Math.tan(PITCH - half) - back
+    const near = back - h / Math.tan(PITCH + half)
+    const side = dist * tanV * viewer.aspect
+    const room = this.game!.track.room
+    const clamp = (v: number, lo: number, hi: number) => (lo > hi ? (lo + hi) / 2 : Math.min(hi, Math.max(lo, v)))
+    goal.x = clamp(goal.x, -room.w / 2 + side, room.w / 2 - side)
+    goal.z = clamp(goal.z, -room.d / 2 + far, room.d / 2 - near)
+
+    if (snap) this.look.copy(goal)
+    else this.look.lerp(goal, 1 - Math.exp(-5 * dt))
+    viewer.camera.position.set(this.look.x, this.look.y + Math.sin(PITCH) * dist, this.look.z + Math.cos(PITCH) * dist)
+    viewer.controls.target.copy(this.look)
+    viewer.camera.lookAt(this.look)
+
+    // Keep the sun's shadow box on what the camera sees.
+    const sun = viewer.sun
+    sun.target.position.copy(this.look)
+    sun.position.copy(this.look).add(SUN_OFFSET)
+    const r = Math.min(460, Math.max(220, dist * 0.55))
+    const sc = sun.shadow.camera
+    if (sc.right !== r) {
+      sc.left = -r
+      sc.right = r
+      sc.top = r
+      sc.bottom = -r
+      sc.updateProjectionMatrix()
+    }
+    return this.look.distanceToSquared(goal) > 0.25
+  }
+}

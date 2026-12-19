@@ -27,6 +27,7 @@
   - the demo product page going to the guide and back, in the same tab and in a new one.
 
   Console errors and broken navigation fail the run. Look at the images after any visual change.
+- **Deploys:** every push to `main` runs `npm ci`, `npm test` and `npm run build` on Linux, then publishes `dist/` to GitHub Pages (`.github/workflows/deploy.yml`). A red test keeps the old site up.
 - `npm run booklet -- <pdf>`: renders MODU's booklet to `reference/booklet/`. The `reference/` folder is gitignored, because the booklet is MODU's material. Diagrams for build N are on PDF page (N+1)/2.
 
 ## Engine conventions (`src/engine`, no React imports)

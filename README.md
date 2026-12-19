@@ -59,6 +59,14 @@ Guide URL parameters:
 | `step` | `0` opens Parts, `n` opens step n; leave it out to open on the Result slide |
 | `return` | The product page the back button leads to; only hupalupa.store or the guide's own site |
 
+### GitHub Pages
+
+Every push to `main` publishes `dist/` to GitHub Pages through `.github/workflows/deploy.yml`. The workflow runs the tests, builds, then deploys; if anything fails, the site stays as it was. It can also be started by hand from the repo's Actions tab.
+
+- The site is `https://<user>.github.io/<repo>/`. The demo product page is at the root, and the guide is at `modu-dreamer.html`.
+- One-time setup: in the repo's Settings > Pages, set the source to **GitHub Actions**.
+- A Pages site is public, even when the repo is private. On a free GitHub plan, the repo itself must also be public.
+
 ## How it is built
 
 ```
@@ -118,4 +126,4 @@ Add the toy's parts and builds under `src/toys/<brand>/`, an entry `src/products
   - The base's underside step is modelled as symmetric; MODU's drawing shows it slightly asymmetric.
 - **Booklet content**: build names, tips and play ideas paraphrase the booklet. Using MODU's material in production needs the distributor's OK.
 - **Thumbnails**: all thumbnails and 3D models are our own renders; no MODU photos are used.
-- **Hosting**: the repo has no remote yet.
+- **Hosting**: GitHub Pages, deployed on every push to `main` (see above), once the repo is on GitHub.

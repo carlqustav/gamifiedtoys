@@ -30,6 +30,8 @@ export interface BuilderViewProps {
   makeFactory: (c: Colorway) => VisualFactory
   /** Called with the action step shown (0 = parts), or null on the finished build. */
   onStep: (step: number | null) => void
+  /** Start the build's game as soon as the view is up (from a catalog card's game button). */
+  startGame?: boolean
 }
 
 function usePrefersReducedMotion(): boolean {
@@ -144,6 +146,16 @@ export function BuilderView(props: BuilderViewProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [build.id])
 
+  // Opened from a card's game button: the engine is up now, start the game.
+  useEffect(() => {
+    if (props.startGame && game && engine.current) {
+      setAuto(false)
+      setPlaying(true)
+    }
+    // Once, on opening.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
   useEffect(() => {
     const e = engine.current
     if (!e) return
@@ -245,26 +257,29 @@ export function BuilderView(props: BuilderViewProps) {
         {noWebgl && <div className="gt-nowebgl">{tr(lang, 'noWebgl')}</div>}
         {/* Everything that steers the build, kept together round it. */}
         <div className="gt-controls">
-          {/* Along the bottom: autoplay (on the build slide, Start building), the
-              game in the middle on the build slide, reset view. */}
+          {/* Along the bottom, on every slide: autoplay (Start building on the
+              build slide) with reset view beside it, the game in the middle, Buy. */}
           <div className="gt-bottom">
-            {slide === FINISHED ? (
-              <StartButton lang={lang} onStart={() => go(PARTS)} />
-            ) : (
-              <AutoButton lang={lang} auto={auto} onToggle={() => setAuto((a) => !a)} />
-            )}
-            {slide === FINISHED ? (
-              <GameButton
-                lang={lang}
-                game={game}
-                onPlay={game && !noWebgl ? () => { setAuto(false); setPlaying(true) } : undefined}
-                best={game && !playing ? bestScore(game.id) : null}
-              />
-            ) : (
-              <span />
-            )}
-            <button type="button" className="gt-icon-btn gt-reset" onClick={resetView} title={tr(lang, 'resetView')} aria-label={tr(lang, 'resetView')}>
-              <Icon name="centerFocus" size={24} />
+            <span className="gt-bottom-start">
+              {slide === FINISHED ? (
+                <StartButton lang={lang} onStart={() => go(PARTS)} />
+              ) : (
+                <AutoButton lang={lang} auto={auto} onToggle={() => setAuto((a) => !a)} />
+              )}
+              <button type="button" className="gt-icon-btn gt-reset" onClick={resetView} title={tr(lang, 'resetView')} aria-label={tr(lang, 'resetView')}>
+                <Icon name="centerFocus" size={24} />
+              </button>
+            </span>
+            <GameButton
+              lang={lang}
+              game={game}
+              onPlay={game && !noWebgl ? () => { setAuto(false); setPlaying(true) } : undefined}
+              best={game && !playing ? bestScore(game.id) : null}
+            />
+            {/* Not wired to the store yet: it does nothing for now. */}
+            <button type="button" className="gt-btn gt-buy" title={tr(lang, 'buy')}>
+              <Icon name="bag" size={20} />
+              <span className="gt-btn-label">{tr(lang, 'buy')}</span>
             </button>
           </div>
           <SideNav lang={lang} count={N} slide={slide} onGo={go} />

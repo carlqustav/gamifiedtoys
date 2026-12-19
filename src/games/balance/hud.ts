@@ -68,7 +68,8 @@ export class BalanceHud {
       exit.setAttribute('aria-label', this.say('exit'))
       exit.title = this.say('exit')
     })
-    exit.addEventListener('click', onExit)
+    // Mid-round the cross asks first (owner's request); before or after a round it just leaves.
+    exit.addEventListener('click', () => (this.root.classList.contains('dg-playing') ? this.askExit(onExit) : onExit()))
     this.time = el('div', 'dg-time', top)
     this.time.setAttribute('role', 'timer')
     const sc = el('div', 'dg-score', top)
@@ -189,6 +190,36 @@ export class BalanceHud {
     this.card?.remove()
     this.card = null
     this.redraw = null
+    this.asking = false
+  }
+
+  /** While the exit question is open the round stands still (the game checks this). */
+  get paused(): boolean {
+    return this.asking
+  }
+
+  private asking = false
+
+  /** "Leave the game?": leave, or carry on where the round stopped. */
+  private askExit(onExit: () => void): void {
+    const card = this.openCard('dg-confirm')
+    this.asking = true
+    this.redraw = () => this.askExit(onExit)
+    const h = el('h2', 'dg-card-title', card, this.say('exitAsk'))
+    h.id = 'dg-confirm-title'
+    card.setAttribute('aria-labelledby', h.id)
+    el('p', 'dg-card-lead', card, this.say('exitLead'))
+    const actions = el('div', 'dg-actions', card)
+    const stay = el('button', 'dg-cta', actions, this.say('exitNo'))
+    stay.type = 'button'
+    stay.addEventListener('click', () => this.closeCard())
+    const leave = el('button', 'dg-secondary dg-leave', actions, this.say('exitYes'))
+    leave.type = 'button'
+    leave.addEventListener('click', () => {
+      this.closeCard()
+      onExit()
+    })
+    stay.focus({ preventScroll: true })
   }
 
   /** The start card; `best` is the game's best score so far (see engine/scores.ts). */

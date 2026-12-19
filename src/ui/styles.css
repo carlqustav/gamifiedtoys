@@ -306,16 +306,6 @@ a:focus-visible,
   font-weight: 700;
 }
 
-/* Builds with a mini game: a game controller in the card's top corner. */
-.gt-badge.gt-badge-game {
-  left: auto;
-  right: 8px;
-  display: inline-flex;
-  align-items: center;
-  padding: 2px 7px;
-  background: var(--gt-secondary, #51a1a1);
-  color: #fff;
-}
 
 .gt-sr {
   position: absolute;
@@ -382,14 +372,15 @@ a:focus-visible,
   pointer-events: auto;
 }
 
-/* The bottom row: two equal sides, so the game button stays in the middle. */
+/* The bottom row: autoplay or Start building with reset view beside it, the
+   game in the middle between them and Buy. */
 .gt-controls > .gt-bottom {
   position: absolute;
   left: max(12px, env(safe-area-inset-left));
   right: max(12px, env(safe-area-inset-right));
   bottom: 12px;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  display: flex;
+  justify-content: space-between;
   align-items: center;
   gap: 8px;
   pointer-events: none;
@@ -399,12 +390,23 @@ a:focus-visible,
   pointer-events: auto;
 }
 
-.gt-bottom > :first-child {
-  justify-self: start;
+.gt-bottom-start {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  pointer-events: none;
 }
 
-.gt-bottom > :last-child {
-  justify-self: end;
+.gt-bottom-start > * {
+  pointer-events: auto;
+}
+
+/* Buy: outlined like the store's header buttons, with their green offset. Not wired yet. */
+.gt-buy {
+  border: 1px solid #000;
+  background: #fff;
+  color: #000;
+  box-shadow: 2px 0 0 0 var(--gt-store-green), 0 2px 0 0 var(--gt-store-green);
 }
 
 .gt-bottom .gt-btn {
@@ -602,8 +604,46 @@ a:focus-visible,
   padding: 10px max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
 }
 
+/* The pills scroll sideways; a faint inner glow in the theme's orange marks
+   the side with more of them, and goes when everything fits. */
+.gt-pills-wrap {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+}
+
+.gt-pills-wrap::before,
+.gt-pills-wrap::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 1;
+  width: 22px;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+
+.gt-pills-wrap::before {
+  left: 0;
+  background: linear-gradient(90deg, rgba(245, 190, 73, 0.32), rgba(245, 190, 73, 0));
+}
+
+.gt-pills-wrap::after {
+  right: 0;
+  background: linear-gradient(270deg, rgba(245, 190, 73, 0.32), rgba(245, 190, 73, 0));
+}
+
+.gt-pills-wrap.more-left::before,
+.gt-pills-wrap.more-right::after {
+  opacity: 1;
+}
+
 .gt-pills {
   flex: 1;
+  min-width: 0;
   display: flex;
   gap: 6px;
   margin: 0;
@@ -850,6 +890,7 @@ a:focus-visible,
     justify-content: center;
   }
 
+  .gt-pills-wrap,
   .gt-pills {
     flex: 0 1 auto;
   }
@@ -868,6 +909,7 @@ a:focus-visible,
   }
 
   .gt-start .gt-btn-label,
+  .gt-buy .gt-btn-label,
   .gt-btn-game .gt-btn-label {
     position: absolute;
     width: 1px;
@@ -1042,22 +1084,8 @@ a:focus-visible,
   text-transform: uppercase;
 }
 
-/* A build with a mini game: a black tag with a controller and the game's name. */
-.gt-badge.gt-badge-game {
-  top: 15px;
-  left: 15px;
-  right: auto;
-  gap: 6px;
-  max-width: calc(100% - 30px);
-  padding: 0 10px 0 8px;
-  border-color: #000;
-  background: #000;
-  color: #fff;
-  font-weight: 700;
-  letter-spacing: 0.3px;
-  white-space: nowrap;
-}
 
+/* Name and facts: two rows read as one block, no rule between them. */
 .gt-build-name {
   margin: 16px 15px 0;
   font-size: 15px;
@@ -1066,12 +1094,83 @@ a:focus-visible,
 
 .gt-build-meta {
   justify-content: center;
-  margin: 12px 15px 0;
-  padding: 12px 0 18px;
-  border-top: 1px solid var(--gt-line);
+  margin: 4px 15px 0;
+  padding: 0;
   color: #000;
   font-size: 14px;
   font-weight: 400;
+}
+
+.gt-build-card:not(.is-soon) {
+  cursor: pointer;
+}
+
+/* Our render of the build, small in the photo's bottom-left corner. */
+.gt-thumb.has-photo img.gt-thumb-mini {
+  position: absolute;
+  left: 10px;
+  bottom: 10px;
+  width: 28%;
+  height: auto;
+  aspect-ratio: 1;
+  border: 1px solid var(--gt-line);
+  border-radius: 4px;
+  background: #fff;
+  object-fit: contain;
+  object-position: 50% 50%;
+}
+
+/* "See build" on the left, the game on the right. */
+/* One row: see build on the left, the game on the right; a long game name
+   wraps inside its button. */
+.gt-card-actions {
+  display: flex;
+  align-items: stretch;
+  justify-content: space-between;
+  gap: 8px;
+  margin: auto 15px 0;
+  padding: 16px 0 15px;
+}
+
+.gt-card-btn {
+  display: inline-flex;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px solid #000;
+  border-radius: 4px;
+  background: #fff;
+  color: #000;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.gt-card-see {
+  flex: 0 0 auto;
+}
+
+.gt-card-btn svg {
+  flex: none;
+}
+
+.gt-card-game {
+  flex: 0 1 auto;
+  min-width: 0;
+  padding: 4px 10px;
+  line-height: 1.15;
+  text-align: left;
+  white-space: normal;
+  border-color: #000;
+  background: #000;
+  color: #fff;
 }
 
 /* Builder. */

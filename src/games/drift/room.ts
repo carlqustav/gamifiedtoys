@@ -522,7 +522,8 @@ export class Room {
       const mat = new MeshStandardMaterial({ map: tex, roughness: 0.92, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 })
       this.materials.set(`arrow:${i}`, mat)
       const m = new Mesh(new PlaneGeometry(a.w, a.d).rotateX(-Math.PI / 2), mat)
-      m.position.set(a.x, 0.3, -a.y)
+      // A hair apart in height, in case two sheets ever overlap.
+      m.position.set(a.x, 0.3 + (i % 4) * 0.04, -a.y)
       m.rotation.y = a.rot
       m.receiveShadow = true
       m.name = 'drift-arrow'

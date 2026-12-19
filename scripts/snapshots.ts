@@ -97,8 +97,25 @@ const authored = DREAMER_BUILDS.filter((b) => AUTHORED[b.id])
   await page.goto(`${base}/modu-dreamer.html?lang=en&${fromStore}`)
   await page.waitForSelector('[data-build]')
   // Thumbnails render one per frame; give them a moment.
-  await page.waitForFunction(() => document.querySelectorAll('.gt-thumb img').length >= 10, null, { timeout: 20000 }).catch(() => undefined)
+  await page
+    .waitForFunction(() => document.querySelectorAll('[data-build]:not(.is-soon) .gt-thumb.has-photo').length === document.querySelectorAll('.gt-thumb-mini').length, null, { timeout: 30000 })
+    .catch(() => undefined)
   await shot(page, 'catalog')
+  // Each ready card: See build on the left; the game, where there is one, on
+  // the right of the same row. Its button opens the build straight into the game.
+  const cards = await page.evaluate(() =>
+    Array.from(document.querySelectorAll('[data-build]:not(.is-soon)')).map((c) => {
+      const see = c.querySelector('.gt-card-see')?.getBoundingClientRect()
+      const game = c.querySelector('.gt-card-game')?.getBoundingClientRect()
+      return { id: c.getAttribute('data-build'), see: !!see, row: !game || (!!see && Math.abs(see.top - game.top) < 2 && see.right <= game.left), mini: !!c.querySelector('.gt-thumb-mini') || !c.querySelector('.gt-thumb.has-photo') }
+    }),
+  )
+  const badCards = cards.filter((c) => !c.see || !c.row || !c.mini)
+  if (badCards.length) errors.push(`catalog: cards without See build, the game beside it or the small render: ${JSON.stringify(badCards)}`)
+  await page.click('[data-build="scooter-board"] .gt-card-game')
+  await page.waitForSelector('.dg-intro', { timeout: 15000 }).catch(() => errors.push('catalog: the card\'s game button did not open the game'))
+  await page.keyboard.press('Escape')
+  await page.waitForSelector('.gt-btn-play')
 
   for (const meta of authored) {
     const steps = AUTHORED[meta.id]().steps.length
@@ -380,6 +397,17 @@ for (const [id, lang, viewport] of [
   check(reset.speed < 80 && (await page.locator('.dg-toast-reset').count()) > 0, 'the reset button did not put the car back')
   await page.waitForTimeout(1500)
 
+  // The close button asks first, and the round waits while it asks.
+  await page.click('.dg-exit')
+  await page.waitForSelector('.dg-confirm')
+  const asked = await state()
+  await page.waitForTimeout(600)
+  check((await state()).timeLeft === asked.timeLeft, 'the round kept running behind the leave question')
+  await shot(page, name('4b-confirm'))
+  await page.click('.dg-confirm .dg-cta')
+  await page.waitForTimeout(600)
+  check((await page.locator('.dg-confirm').count()) === 0 && (await state()).playing && (await state()).timeLeft < asked.timeLeft, 'Keep playing did not resume the round')
+
   // Skip to the end of the minute.
   await page.evaluate(() => ((window as any).__toyGuide.game.game.timeLeft = 1))
   await page.waitForSelector('.dg-end', { timeout: 10000 })
@@ -498,6 +526,15 @@ for (const [lang, viewport] of [
   await shot(page, name('3-stack'))
   const mid = await state()
   check(mid.score > 0, 'no points for the blocks caught')
+  // The close button asks first, and the round waits while it asks.
+  await page.click('.dg-exit')
+  await page.waitForSelector('.dg-confirm')
+  const asked = await state()
+  await page.waitForTimeout(600)
+  check((await state()).timeLeft === asked.timeLeft, 'the round kept running behind the leave question')
+  await page.click('.dg-confirm .dg-cta')
+  await page.waitForTimeout(600)
+  check((await page.locator('.dg-confirm').count()) === 0 && (await state()).timeLeft < asked.timeLeft, 'Keep playing did not resume the round')
 
   await page.evaluate(() => ((window as any).__toyGuide.game.game.timeLeft = 1))
   await page.waitForSelector('.dg-end', { timeout: 10000 })

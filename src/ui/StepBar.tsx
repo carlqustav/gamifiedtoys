@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { Lang } from '../engine/kit'
 import type { MinigameDef } from '../engine/minigame'
 import { tr } from './i18n'
@@ -22,9 +22,30 @@ export function StepBar({ lang, count, slide, onGo }: Props) {
     el?.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' })
   }, [slide])
 
+  // More pills off either end? A faint glow on that side says so.
+  const [more, setMore] = useState({ left: false, right: false })
+  useEffect(() => {
+    const list = listRef.current
+    if (!list) return
+    const check = () => {
+      const left = list.scrollLeft > 2
+      const right = list.scrollLeft + list.clientWidth < list.scrollWidth - 2
+      setMore((m) => (m.left === left && m.right === right ? m : { left, right }))
+    }
+    check()
+    list.addEventListener('scroll', check, { passive: true })
+    const ro = new ResizeObserver(check)
+    ro.observe(list)
+    return () => {
+      list.removeEventListener('scroll', check)
+      ro.disconnect()
+    }
+  }, [count])
+
   const slides = Array.from({ length: count + 2 }, (_, i) => i)
   return (
     <nav className="gt-stepbar" aria-label={tr(lang, 'steps', { n: count })}>
+      <div className={`gt-pills-wrap${more.left ? ' more-left' : ''}${more.right ? ' more-right' : ''}`}>
       <ol className="gt-pills" ref={listRef}>
         {slides.map((i) => {
           const step = stepOfSlide(i)
@@ -48,6 +69,7 @@ export function StepBar({ lang, count, slide, onGo }: Props) {
           )
         })}
       </ol>
+      </div>
     </nav>
   )
 }

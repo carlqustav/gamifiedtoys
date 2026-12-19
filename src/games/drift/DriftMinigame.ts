@@ -59,6 +59,8 @@ type Stage = 'intro' | 'playing' | 'ending' | 'end'
 
 interface Saved {
   fov: number
+  near: number
+  far: number
   camPos: Vector3
   target: Vector3
   controls: { enabled: boolean; damping: boolean; autoRotate: boolean; minDistance: number; maxDistance: number; maxPolarAngle: number }
@@ -113,6 +115,8 @@ class DriftMinigame implements Minigame {
     }
     this.saved = {
       fov: viewer.camera.fov,
+      near: viewer.camera.near,
+      far: viewer.camera.far,
       camPos: viewer.camera.position.clone(),
       target: c.target.clone(),
       controls: {
@@ -199,6 +203,8 @@ class DriftMinigame implements Minigame {
     c.maxDistance = s.controls.maxDistance
     c.maxPolarAngle = s.controls.maxPolarAngle
     viewer.camera.fov = s.fov
+    viewer.camera.near = s.near
+    viewer.camera.far = s.far
     viewer.camera.updateProjectionMatrix()
     viewer.camera.position.copy(s.camPos)
     c.target.copy(s.target)
@@ -331,7 +337,8 @@ class DriftMinigame implements Minigame {
     const game = this.game
     const hud = this.hud
     if (!game || !hud) return false
-    if (this.stage === 'playing' || this.stage === 'ending') {
+    // The exit question stops the clock.
+    if ((this.stage === 'playing' || this.stage === 'ending') && !this.hud!.paused) {
       const events = game.update(dt, this.steering())
       for (const e of events) this.onEvent(e)
       if (this.stage === 'ending') {
@@ -353,7 +360,8 @@ class DriftMinigame implements Minigame {
       score: g.score.banked,
       lap: g.lap,
       drifting: g.phase === 'running' && g.score.active && g.score.pending > 0,
-      multiplier: g.score.multiplier,
+      multiplier: g.score.total,
+      lapBonus: g.score.lapBonus,
       pending: g.score.pending,
     }
   }
@@ -375,7 +383,7 @@ class DriftMinigame implements Minigame {
         this.rider?.crashed()
         break
       case 'lap':
-        hud.lapDone(e.lap)
+        hud.lapDone(e.lap, this.game!.score.lapBonus)
         this.rider?.cheered()
         break
       case 'reset':
@@ -524,6 +532,14 @@ class DriftMinigame implements Minigame {
     if (snap) this.look.copy(goal)
     else this.look.lerp(goal, 1 - Math.exp(-5 * dt))
     viewer.camera.position.set(this.look.x, this.look.y + Math.sin(PITCH) * dist, this.look.z + Math.cos(PITCH) * dist)
+    // Depth range to suit the chase distance: with the guide's 1 cm near plane,
+    // cushions and book stacks a hair apart flicker through each other.
+    const zNear = Math.round(dist * 0.35)
+    if (viewer.camera.near !== zNear) {
+      viewer.camera.near = zNear
+      viewer.camera.far = dist * 3
+      viewer.camera.updateProjectionMatrix()
+    }
     viewer.controls.target.copy(this.look)
     viewer.camera.lookAt(this.look)
 

@@ -29,7 +29,10 @@ export interface HudState {
   score: number
   lap: number
   drifting: boolean
+  /** Everything the drift is multiplied by (drift multiplier × lap bonus). */
   multiplier: number
+  /** 1 + 0.5 per finished lap. */
+  lapBonus: number
   pending: number
 }
 
@@ -74,7 +77,8 @@ export class DriftHud {
     const side = el('div', 'dg-side', top)
     const exit = iconButton('dg-btn dg-exit', 'close', '', side, 26)
     this.label(exit, 'exit')
-    exit.addEventListener('click', onExit)
+    // Mid-round the cross asks first (owner's request); before or after a round it just leaves.
+    exit.addEventListener('click', () => (this.root.classList.contains('dg-playing') ? this.askExit(onExit) : onExit()))
     this.time = el('div', 'dg-time', top)
     this.time.setAttribute('role', 'timer')
     const sc = el('div', 'dg-score', top)
@@ -164,6 +168,11 @@ export class DriftHud {
     return formatPoints(this.lang, n)
   }
 
+  /** A multiplier, ×1.5 or ×1,5. */
+  private times(m: number): string {
+    return `×${(Math.round(m * 10) / 10).toLocaleString(this.lang === 'tr' ? 'tr-TR' : 'en-US')}`
+  }
+
   setPlaying(on: boolean): void {
     this.steer.hidden = !on
     this.root.classList.toggle('dg-playing', on)
@@ -188,7 +197,7 @@ export class DriftHud {
       this.score.textContent = score
       this.last.score = score
     }
-    const lap = this.say('lap', { n: s.lap })
+    const lap = this.say('lap', { n: s.lap }) + (s.lapBonus > 1 ? ` · ${this.times(s.lapBonus)}` : '')
     if (lap !== this.last.lap) {
       this.lap.textContent = lap
       this.last.lap = lap
@@ -198,7 +207,7 @@ export class DriftHud {
       this.last.drifting = s.drifting
     }
     if (s.drifting) {
-      const mult = `×${s.multiplier}`
+      const mult = this.times(s.multiplier)
       if (mult !== this.last.mult) {
         this.mult.textContent = mult
         this.mult.classList.remove('dg-pop')
@@ -224,7 +233,7 @@ export class DriftHud {
   }
 
   bank(points: number, multiplier: number): void {
-    this.toast('bank', `+${this.points(points)}`, multiplier > 1 ? `×${multiplier}` : undefined)
+    this.toast('bank', `+${this.points(points)}`, multiplier > 1 ? this.times(multiplier) : undefined)
   }
 
   crash(lost: number): void {
@@ -235,8 +244,8 @@ export class DriftHud {
     this.toast('reset', this.say('resetDone'), lost > 0 ? `−${this.points(lost)}` : undefined)
   }
 
-  lapDone(n: number): void {
-    this.toast('lap', this.say('lapDone', { n }))
+  lapDone(n: number, bonus: number): void {
+    this.toast('lap', this.say('lapDone', { n }), this.say('lapBonus', { m: this.times(bonus).slice(1) }))
   }
 
   showCount(n: number | 'go'): void {
@@ -262,6 +271,36 @@ export class DriftHud {
     this.card?.remove()
     this.card = null
     this.redraw = null
+    this.asking = false
+  }
+
+  /** While the exit question is open the round stands still (the game checks this). */
+  get paused(): boolean {
+    return this.asking
+  }
+
+  private asking = false
+
+  /** "Leave the game?": leave, or carry on where the round stopped. */
+  private askExit(onExit: () => void): void {
+    const card = this.openCard('dg-confirm')
+    this.asking = true
+    this.redraw = () => this.askExit(onExit)
+    const h = el('h2', 'dg-card-title', card, this.say('exitAsk'))
+    h.id = 'dg-confirm-title'
+    card.setAttribute('aria-labelledby', h.id)
+    el('p', 'dg-card-lead', card, this.say('exitLead'))
+    const actions = el('div', 'dg-actions', card)
+    const stay = el('button', 'dg-cta', actions, this.say('exitNo'))
+    stay.type = 'button'
+    stay.addEventListener('click', () => this.closeCard())
+    const leave = el('button', 'dg-secondary dg-leave', actions, this.say('exitYes'))
+    leave.type = 'button'
+    leave.addEventListener('click', () => {
+      this.closeCard()
+      onExit()
+    })
+    stay.focus({ preventScroll: true })
   }
 
   /** The start card; `best` is the game's best score so far (see engine/scores.ts). */

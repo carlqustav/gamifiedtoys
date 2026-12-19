@@ -133,8 +133,8 @@ export function App({ product, init, makeFactory, wayBack }: Props) {
         if (cancelled) return
         setIcons(nextIcons)
         shots = new ThumbnailRenderer(360, 270)
-        // Builds with a picture of their own need no render.
-        const authored = product.builds.filter(isAuthored).filter((b) => !product.pictures?.[b.id])
+        // Every build, photo or not: the render sits small in the photo's corner.
+        const authored = product.builds.filter(isAuthored)
         await renderLater(authored, (b) => {
           if (cancelled) return
           const url = shots!.build(b, product.partTypes, factory)
@@ -154,9 +154,12 @@ export function App({ product, init, makeFactory, wayBack }: Props) {
     }
   }, [product, colorway, makeFactory])
 
-  const open = useCallback((id: string) => {
+  const [playOnOpen, setPlayOnOpen] = useState(false)
+  const open = useCallback((id: string, play = false) => {
     history.pushState(BUILD_ENTRY, '')
-    // Every build opens on its finished result; the steps follow.
+    // Every build opens on its finished build; the steps follow. From a
+    // card's game button, its game starts at once.
+    setPlayOnOpen(play)
     setInitialStep(null)
     setStep(null)
     setBuildId(id)
@@ -233,6 +236,7 @@ export function App({ product, init, makeFactory, wayBack }: Props) {
             partIcons={icons}
             makeFactory={makeFactory}
             onStep={setStep}
+            startGame={playOnOpen}
           />
         ) : (
           <Catalog lang={lang} product={product} thumbs={thumbs} onOpen={open} />

@@ -128,36 +128,46 @@ const arc = (cx: number, cy: number, r: number, a0: number, a1: number, n: numbe
   return pts
 }
 
+/** Smallest corner radius of a bevelled profile (cm): above every bevel. */
+const CONVEX = 1.8
+
+/** Width of the ramp from a wing down into the curved middle (cm): it ends
+ *  short of the collars of the holes at x = ±10. */
+const BASE_RAMP = 2.5
+
 export function baseProfile(): P2[] {
   const { length, height, wingThickness, plateauHalf } = BASE
   const L = length / 2
   const top = height / 2
   const wing = top - wingThickness
   const ph = plateauHalf
-  const edge = baseUndersideY(ph)
-  const pts: P2[] = [
-    [-L, top],
-    [L, top],
-    [L, wing],
-    [ph, wing],
-    [ph, edge],
-  ]
-  const radii = [1.6, 1.6, 1.6, 0.5, 0.5]
-  const n = 28
-  for (let i = 1; i < n; i++) {
-    const x = ph - (2 * ph * i) / n
-    pts.push([x, baseUndersideY(x)])
-    radii.push(0)
+  // The underside: the wing, then a parabolic ramp down into the rocker
+  // curve. A sharp 1.5 cm step left no room for a convex fillet wider than the
+  // cap bevel, and the bevel folded there into spikes. The ramp's convex bend
+  // is about 2 cm across and meets the curve tangent; its corner at the wing
+  // is concave, where the bevel cannot fold.
+  const ease = (t: number) => 1 - (1 - t) * (1 - t)
+  const under = (x: number): number => {
+    const u = (ph - Math.abs(x)) / BASE_RAMP
+    if (u <= 0) return wing
+    const curve = baseUndersideY(x)
+    return u >= 1 ? curve : wing + (curve - wing) * ease(u)
   }
-  pts.push([-ph, edge], [-ph, wing], [-L, wing])
-  radii.push(0.5, 0.5, 1.6)
+  const xs: number[] = []
+  for (let x = ph; x > ph - BASE_RAMP + 1e-9; x -= 0.125) xs.push(x)
+  const n = 24
+  for (let i = 0; i <= n; i++) xs.push(ph - BASE_RAMP - ((2 * (ph - BASE_RAMP)) * i) / n)
+  for (let x = -ph + BASE_RAMP - 0.125; x >= -ph - 1e-9; x -= 0.125) xs.push(x)
+  const pts: P2[] = [[-L, top], [L, top], [L, wing], ...xs.map((x): P2 => [x, under(x)]), [-L, wing]]
+  // Outer corners rounded wider than the cap bevel (1.6), so it can't fold.
+  const radii = pts.map((_, i) => (i < 3 || i === pts.length - 1 ? CONVEX : 0))
   return filletPolygon(pts, radii, 5)
 }
 
 function roundProfile(): P2[] {
   // D shape in (z, y): flat bottom at y = -5, arc of radius 10 around (0, -5).
   const R = 10
-  const f = 1.3
+  const f = CONVEX
   const cx = Math.sqrt((R - f) ** 2 - f ** 2)
   const th = Math.atan2(f, cx)
   return [
@@ -177,7 +187,9 @@ function angleProfile(): P2[] {
       [0, 5],
       [-10, 5],
     ],
-    [1.4, 0.8, 1.4, 1.4],
+    // The sharp toe takes just over its bevel (1.4): a wider fillet there
+    // would reach the holes at x = 5.
+    [CONVEX, 1.45, CONVEX, CONVEX],
     6,
   )
 }

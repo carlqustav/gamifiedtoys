@@ -41,6 +41,18 @@
   justify-content: space-between;
 }
 
+/* Wide screens: exit, timer and score in a band round the middle, not out at
+   the window's edges: 70% of the width, and narrower still on very wide
+   windows (21:9), where the band follows the window's height instead. */
+@media (min-width: 900px) and (min-aspect-ratio: 5/4) {
+  .dg-top {
+    left: 50%;
+    right: auto;
+    width: min(70%, 125vh);
+    transform: translateX(-50%);
+  }
+}
+
 /* Exit. */
 .dg-side {
   display: grid;

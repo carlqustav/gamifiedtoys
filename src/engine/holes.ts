@@ -87,6 +87,29 @@ export function cutHoles(material: MeshStandardMaterial, holes: readonly HoleDef
   return cut
 }
 
+/** How far down a hole's lining can go before its tube touches another hole's bore (cm). */
+function clearDepth(h: HoleDef, holes: readonly HoleDef[], p: Vector3, a: Vector3, sides: readonly Vector3[], R: number): number {
+  const others = holes
+    .filter((o) => o !== h)
+    .map((o) => ({ q: new Vector3(...o.pos), b: new Vector3(...holeAxis(o)).normalize() }))
+    // Parallel neighbours never meet; only bores at an angle can cross this one.
+    .filter((o) => Math.abs(o.b.dot(a)) < 0.95)
+  const x = new Vector3()
+  const d = new Vector3()
+  const room = (R + 0.15) ** 2
+  for (let t = 0; t <= MAX_DEPTH; t += 0.1) {
+    for (const side of sides) {
+      x.copy(p).addScaledVector(side, R).addScaledVector(a, t)
+      for (const o of others) {
+        d.subVectors(x, o.q)
+        const along = d.dot(o.b)
+        if (along > -0.5 && along < 2 * MAX_DEPTH && d.lengthSq() - along * along < room) return Math.max(0, t - 0.25)
+      }
+    }
+  }
+  return Infinity
+}
+
 /** The block's triangles, three corners each, with their bounding boxes. */
 function triangles(g: BufferGeometry): { corners: Vector3[]; boxes: Box3[] } {
   const p = g.getAttribute('position')
@@ -176,10 +199,13 @@ export function holeLining(block: BufferGeometry, holes: readonly HoleDef[], rad
       index.push(collarIn[k], collarIn[k1], collarOut[k1], collarIn[k], collarOut[k1], collarOut[k])
     }
 
-    // Depth: halfway through when the hole goes right through, at most MAX_DEPTH.
+    // Depth: halfway through when the hole goes right through, at most
+    // MAX_DEPTH, and short of any other hole's bore: a lining running across
+    // another bore shows inside it as odd bands and crescents.
     const exit = firstHit(p.clone().addScaledVector(a, 0.3), a, null, 0.05)
     const through = exit === null ? 2 * MAX_DEPTH : exit + 0.3
-    const depth = Math.max(Math.min(MAX_DEPTH, through / 2 - 0.05), Math.max(...rim) + 0.5)
+    const clear = clearDepth(h, holes, p, a, sides, R)
+    const depth = Math.max(Math.min(MAX_DEPTH, through / 2 - 0.05, clear), Math.max(...rim) + 0.5)
 
     // Tube: rings at set distances below the rim, then the bottom.
     const steps = [...SHADE.map(([d]) => d), Infinity]

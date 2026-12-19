@@ -5,6 +5,8 @@
 // - Finishing a lap banks the pending points mid-drift; a drift still going
 //   carries on as a new chain at once, keeping its multiplier.
 // - When time runs out, the drift in progress is banked.
+// - Every finished lap adds 0.5 to a lap bonus, so what a chain banks is
+//   base × drift multiplier × (1 + 0.5 × laps): finishing laps pays (owner's rule).
 
 /** Below this slip the car is rolling, not drifting (radians, about 11°). */
 export const DRIFT_SLIP = 0.2
@@ -17,6 +19,8 @@ export const MULT_EVERY = 1.2
 export const MAX_MULT = 9
 /** Base points per second at a full-angle drift. */
 export const RATE = 100
+/** Each finished lap adds this to the lap bonus (from ×1). */
+export const LAP_BONUS = 0.5
 
 export type BankReason = 'drift' | 'lap' | 'time'
 
@@ -37,15 +41,27 @@ export class DriftScore {
   active = false
   /** Biggest single bank. */
   best = 0
+  /** Laps finished this round. */
+  laps = 0
   private calm = 0
 
   get multiplier(): number {
     return Math.min(MAX_MULT, 1 + Math.floor(this.driftTime / MULT_EVERY))
   }
 
+  /** The lap bonus: 1, plus LAP_BONUS for every finished lap. */
+  get lapBonus(): number {
+    return 1 + LAP_BONUS * this.laps
+  }
+
+  /** Everything a chain is multiplied by: its drift multiplier times the lap bonus. */
+  get total(): number {
+    return this.multiplier * this.lapBonus
+  }
+
   /** What the current chain would bank now. */
   get pending(): number {
-    return Math.round(this.base * this.multiplier)
+    return Math.round(this.base * this.total)
   }
 
   /**
@@ -88,11 +104,14 @@ export class DriftScore {
     return was && lost > 0 ? { type: 'lost', points: lost } : null
   }
 
-  /** Crossed the line: bank the chain but keep drifting with the same multiplier. */
+  /**
+   * Finished a lap: bank the chain at the bonus it was earned under, keep
+   * drifting with the same multiplier, and raise the lap bonus from here on.
+   */
   lap(): ScoreEvent | null {
-    if (!this.active) return null
-    const e = this.bank('lap')
+    const e = this.active ? this.bank('lap') : null
     this.base = 0
+    this.laps++
     return e
   }
 
@@ -108,7 +127,7 @@ export class DriftScore {
     if (points <= 0) return null
     this.banked += points
     this.best = Math.max(this.best, points)
-    return { type: 'bank', points, multiplier: this.multiplier, reason }
+    return { type: 'bank', points, multiplier: this.total, reason }
   }
 
   private reset(): void {

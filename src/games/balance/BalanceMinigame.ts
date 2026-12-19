@@ -352,7 +352,8 @@ class BalanceMinigame implements Minigame {
     if (!game || !this.hud) return false
     // The view changed shape (a resized window, a turned phone): refit the same room.
     if (Math.abs(this.ctx!.viewer.aspect - this.framedAspect) > 1e-3) this.frameCamera()
-    if (this.stage === 'playing' || this.stage === 'ending') {
+    // The exit question stops the clock.
+    if ((this.stage === 'playing' || this.stage === 'ending') && !this.hud!.paused) {
       for (const e of game.update(dt, this.input())) this.onEvent(e)
       if (this.stage === 'ending') {
         this.endTimer -= dt

@@ -7,7 +7,8 @@ interface Props {
   lang: Lang
   product: Product
   thumbs: Readonly<Record<string, string>>
-  onOpen: (id: string) => void
+  /** Open a build; with `play`, straight into its mini game. */
+  onOpen: (id: string, play?: boolean) => void
 }
 
 const CATEGORIES: readonly Category[] = ['ride', 'balance', 'furniture', 'climb', 'pretend']
@@ -60,17 +61,22 @@ interface CardProps {
   build: Build | BuildMeta
   /** Its photo; without one, thumb (a 3D render) stands in. */
   picture?: string
+  /** Our 3D render of the finished build: a small square in the photo's corner. */
   thumb?: string
-  /** The name of the build's mini game, if it has one: shown on a black tag with a game controller. */
+  /** The name of the build's mini game, if it has one. */
   game?: string
-  onOpen: (id: string) => void
+  onOpen: (id: string, play?: boolean) => void
 }
 
+/**
+ * A build: its photo with our render in the corner, its name and facts, and
+ * along the bottom "See build" and, for a build with one, its game. The whole
+ * card opens the build too.
+ */
 function BuildCard({ lang, build, picture, thumb, game, onOpen }: CardProps) {
   const ready = isAuthored(build)
   return (
-    <button
-      type="button"
+    <div
       className={`gt-build-card${ready ? '' : ' is-soon'}`}
       onClick={() => ready && onOpen(build.id)}
       aria-disabled={!ready}
@@ -78,13 +84,8 @@ function BuildCard({ lang, build, picture, thumb, game, onOpen }: CardProps) {
     >
       <span className={`gt-thumb${picture ? ' has-photo' : ''}`}>
         {picture || thumb ? <img src={picture ?? thumb} alt="" loading="lazy" decoding="async" /> : <span className="gt-thumb-empty" aria-hidden="true" />}
+        {picture && thumb && <img className="gt-thumb-mini" src={thumb} alt="" decoding="async" />}
         {!ready && <span className="gt-badge">{tr(lang, 'soon')}</span>}
-        {ready && game && (
-          <span className="gt-badge gt-badge-game" title={tr(lang, 'minigame')}>
-            <Icon name="game" size={18} />
-            {game}
-          </span>
-        )}
       </span>
       <span className="gt-build-name">{build.name[lang]}</span>
       <span className="gt-build-meta">
@@ -103,6 +104,34 @@ function BuildCard({ lang, build, picture, thumb, game, onOpen }: CardProps) {
           </>
         )}
       </span>
-    </button>
+      {ready && (
+        <span className="gt-card-actions">
+          <button
+            type="button"
+            className="gt-card-btn gt-card-see"
+            onClick={(e) => {
+              e.stopPropagation()
+              onOpen(build.id)
+            }}
+          >
+            {tr(lang, 'seeBuild')}
+          </button>
+          {game && (
+            <button
+              type="button"
+              className="gt-card-btn gt-card-game"
+              title={tr(lang, 'minigame')}
+              onClick={(e) => {
+                e.stopPropagation()
+                onOpen(build.id, true)
+              }}
+            >
+              <Icon name="game" size={18} />
+              <span>{game}</span>
+            </button>
+          )}
+        </span>
+      )}
+    </div>
   )
 }

@@ -620,7 +620,7 @@ const PAPER_W = 42
 const PAPER_D = 30
 
 /**
- * Kids' arrow drawings on the floor, every few metres: a turning arrow when
+ * Kids' arrow drawings on the floor, every metre and a bit: a turning arrow when
  * a bend is coming, a straight one otherwise. None in the shared floor at
  * the crossing, where they would point across the other lane.
  */
@@ -645,7 +645,7 @@ function floorArrows(track: Omit<Track, 'arrows' | 'props' | 'edges'>, r: () => 
       s += 50
       continue
     }
-    s += 250 + r() * 70
+    s += 125 + r() * 35
     out.push({ kind, x, y, rot: Math.atan2(t[1], t[0]) + (r() - 0.5) * 0.3, w: PAPER_W, d: PAPER_D, tint: r() })
   }
   return out

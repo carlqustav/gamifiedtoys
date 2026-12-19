@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { DriftGame, lobeMarks, type GameEvent } from '../src/games/drift/game'
 import { slipAngle, speedOf, stepCar, SWIRLY, type Car } from '../src/games/drift/physics'
-import { DRIFT_SLIP, DriftScore, GRACE, MAX_MULT, MULT_EVERY } from '../src/games/drift/score'
+import { DRIFT_SLIP, DriftScore, GRACE, LAP_BONUS, MAX_MULT, MULT_EVERY } from '../src/games/drift/score'
 import {
   boxesOverlap,
   clearance,
@@ -94,6 +94,25 @@ describe('drift scoring', () => {
     expect(s.multiplier).toBe(mult)
     s.update(DT, 0.5, 240, 240)
     expect(s.pending).toBeGreaterThan(0)
+  })
+
+  it('every finished lap adds 0.5 to the bonus a chain is multiplied by', () => {
+    const s = new DriftScore()
+    expect(s.lapBonus).toBe(1)
+    // A lap without a drift banks nothing but still raises the bonus.
+    expect(s.lap()).toBeNull()
+    s.lap()
+    expect(s.lapBonus).toBe(1 + 2 * LAP_BONUS)
+    for (let t = 0; t < MULT_EVERY * 1.5; t += DT) s.update(DT, 0.5, 240, 240)
+    const base = s.base
+    expect(s.multiplier).toBe(2)
+    expect(s.total).toBe(4)
+    expect(s.pending).toBe(Math.round(base * 2 * 2))
+    // The chain that ends at the line banks at the bonus it was earned under.
+    const e = s.lap() as { points: number; multiplier: number }
+    expect(e.points).toBe(Math.round(base * 4))
+    expect(e.multiplier).toBe(4)
+    expect(s.lapBonus).toBe(1 + 3 * LAP_BONUS)
   })
 
   it('time up banks the drift in progress', () => {
@@ -213,7 +232,7 @@ describe('living-room track', () => {
   })
 
   it.each(tracks.map((t) => [t.seed, t] as const))('seed %i: arrow papers lie on the track, pointing the way of the race', (_, t: Track) => {
-    expect(t.arrows.length).toBeGreaterThanOrEqual(5)
+    expect(t.arrows.length).toBeGreaterThanOrEqual(10)
     for (const a of t.arrows) {
       const at = locate(t, a.x, a.y)
       expect(Math.abs(at.d)).toBeLessThan(HALF_WIDTH - a.d / 2)

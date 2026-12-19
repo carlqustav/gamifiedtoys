@@ -70,7 +70,7 @@ interface CardProps {
 
 /**
  * A build: its photo with our render in the corner, its name and facts, and
- * along the bottom "See build" and, for a build with one, its game. The whole
+ * along the bottom "Inspect" and, for a build with one, its game. The whole
  * card opens the build too.
  */
 function BuildCard({ lang, build, picture, thumb, game, onOpen }: CardProps) {

@@ -22,7 +22,7 @@ const STRINGS = {
   finishedKicker: { tr: 'Bitmiş hali', en: 'The finished build' },
   startBuilding: { tr: 'Kurmaya başla', en: 'Start building' },
   startShort: { tr: 'Başla', en: 'Start' },
-  seeBuild: { tr: 'İncele', en: 'See build' },
+  seeBuild: { tr: 'İncele', en: 'Inspect' },
   buy: { tr: 'Satın al', en: 'Buy' },
   minigame: { tr: 'Mini oyun', en: 'Mini game' },
   minigameSoon: { tr: 'Yakında', en: 'Soon' },

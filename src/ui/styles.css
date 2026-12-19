@@ -1120,14 +1120,14 @@ a:focus-visible,
   object-position: 50% 50%;
 }
 
-/* "See build" on the left, the game on the right. */
+/* "Inspect" on the left, the game on the right. */
 /* One row: see build on the left, the game on the right; a long game name
    wraps inside its button. */
 .gt-card-actions {
   display: flex;
   align-items: stretch;
   justify-content: space-between;
-  gap: 8px;
+  gap: 6px;
   margin: auto 15px 0;
   padding: 16px 0 15px;
 }
@@ -1155,6 +1155,11 @@ a:focus-visible,
 
 .gt-card-see {
   flex: 0 0 auto;
+}
+
+/* Without a game, Inspect takes the whole row. */
+.gt-card-see:only-child {
+  flex: 1 1 auto;
 }
 
 .gt-card-btn svg {

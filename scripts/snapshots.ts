@@ -8,8 +8,9 @@
 // click during an animation); a phone-sized pass; the demo product page
 // going to the guide and back; and the drift game on the swirly-wheel builds
 // (desktop and phone: steering, drifting, the end screen, Play again, and the
-// guide restored after Esc). Console errors, broken navigation and failed
-// game checks fail the run.
+// guide restored after Esc); and Balance Tower on the Balance Board (desktop
+// and phone: sliding, catching blocks, the end screen, Play again, Esc).
+// Console errors, broken navigation and failed game checks fail the run.
 import { createReadStream, existsSync, mkdirSync, statSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { extname, join, resolve } from 'node:path'
@@ -379,6 +380,95 @@ for (const [id, lang, viewport] of [
   check(new URL(page.url()).searchParams.get('build') === id, 'Esc left the build instead of the game')
   await shot(page, name('6-back'))
   await sheet(`sheet-game-${id}`, ['1-result', '2-intro', '3-drift', '4-later', '5-end', '6-back'].map(name), 3)
+  await ctx.close()
+}
+// ── 6. Balance Tower on the Balance Board ───────────────────────────────────
+// The pilot slides the board under each falling block, aiming its middle.
+const CATCHER = `(() => {
+  const w = window;
+  function tick() {
+    const mg = w.__toyGuide && w.__toyGuide.game;
+    if (!mg) return;
+    const g = mg.game, f = g && g.falling;
+    const e = f ? f.x - g.boardX : 0;
+    mg.keys.left = e < -3;
+    mg.keys.right = e > 3;
+    requestAnimationFrame(tick);
+  }
+  tick();
+})()`
+for (const [lang, viewport] of [
+  ['en', { width: 1280, height: 800 }],
+  ['tr', { width: 390, height: 844 }],
+] as const) {
+  const id = 'balance-board'
+  const phone = viewport.width < 600
+  const ctx = await browser.newContext({ viewport, deviceScaleFactor: phone ? 2 : 1, isMobile: phone, hasTouch: phone })
+  const page = await ctx.newPage()
+  const label = `${id} ${phone ? 'phone' : 'desktop'}`
+  watch(page, `game ${label}`)
+  const check = (ok: boolean, what: string) => ok || errors.push(`game ${label}: ${what}`)
+  const state = () =>
+    page.evaluate(() => {
+      const t = (window as unknown as { __toyGuide: any }).__toyGuide
+      const g = t.game?.game
+      return {
+        playing: !!t.game,
+        boardX: g?.boardX as number,
+        timeLeft: g?.timeLeft as number,
+        score: g?.score as number,
+        caught: g?.caught as number,
+        falling: !!g?.falling,
+        fov: t.viewer.camera.fov as number,
+        root: [...t.assembly.root.position.toArray(), ...t.assembly.root.quaternion.toArray()] as number[],
+        world: !!t.viewer.scene.getObjectByName('balance-world'),
+        floor: t.viewer.scene.getObjectByName('floor').visible as boolean,
+        hud: document.querySelector('.gt-game-hud')!.childElementCount,
+      }
+    })
+  await page.addInitScript(SEEDED_RANDOM)
+  await page.goto(`${base}/modu-dreamer.html?lang=${lang}&build=${id}`)
+  await idle(page)
+  const name = (n: string) => `game-${id}-${phone ? 'phone' : 'desktop'}-${n}`
+  await shot(page, name('1-result'))
+  await page.click('.gt-btn-play')
+  await page.waitForSelector('.dg-intro')
+  await page.waitForTimeout(300)
+  await shot(page, name('2-intro'))
+  await page.click('.dg-intro .dg-cta')
+  await page.waitForTimeout(3300)
+  // Holding the on-screen left button slides the board left.
+  const before = await state()
+  const left = page.locator('.dg-left')
+  await left.dispatchEvent('pointerdown', { pointerId: 1 })
+  await page.waitForTimeout(400)
+  await left.dispatchEvent('pointerup', { pointerId: 1 })
+  check((await state()).boardX < before.boardX - 20, 'the left button did not slide the board')
+  await page.evaluate(CATCHER)
+  await page.waitForFunction(() => (window as any).__toyGuide.game.game.caught >= 3, null, { timeout: 30000 }).catch(() => check(false, 'fewer than 3 blocks caught in 30 s'))
+  await page.waitForFunction(() => !!(window as any).__toyGuide.game.game.falling, null, { timeout: 5000 }).catch(() => {})
+  await page.waitForTimeout(500)
+  await shot(page, name('3-stack'))
+  const mid = await state()
+  check(mid.score > 0, 'no points for the blocks caught')
+
+  await page.evaluate(() => ((window as any).__toyGuide.game.game.timeLeft = 1))
+  await page.waitForSelector('.dg-end', { timeout: 10000 })
+  await page.waitForTimeout(400)
+  await shot(page, name('4-end'))
+  await page.click('.dg-end .dg-cta')
+  await page.waitForSelector('.dg-count:not([hidden])')
+  const again = await state()
+  check(again.timeLeft === 60 && again.score === 0 && again.caught === 0, 'Play again did not start a fresh round')
+
+  await page.keyboard.press('Escape')
+  await page.waitForSelector('.gt-card-finished')
+  await page.waitForTimeout(300)
+  const after = await state()
+  const home = [0, 0, 0, 0, 0, 0, 1]
+  check(!after.playing && !after.world && after.fov === 32 && after.root.every((v, i) => Math.abs(v - home[i]) < 1e-9) && after.floor && after.hud === 0, `the guide was not restored: ${JSON.stringify(after)}`)
+  await shot(page, name('5-back'))
+  await sheet(`sheet-game-${id}-${phone ? 'phone' : 'desktop'}`, ['1-result', '2-intro', '3-stack', '4-end', '5-back'].map(name), 3)
   await ctx.close()
 }
 {

@@ -7,7 +7,7 @@ import type { VisualFactory } from '../engine/visuals'
 import { tr } from './i18n'
 import { Icon } from './Icon'
 import { builtSteps, FINISHED, PARTS, slideOfStep, stepOfSlide } from './slides'
-import { SideNav, StepBar } from './StepBar'
+import { AutoButton, SideNav, StepBar } from './StepBar'
 import { StepCard } from './StepCard'
 
 interface Engine {
@@ -232,10 +232,14 @@ export function BuilderView(props: BuilderViewProps) {
     <div className={`gt-builder${playing ? ' gt-playing' : ''}`}>
       <div className="gt-stage" ref={hostRef} aria-label={tr(lang, 'dragHint')}>
         {noWebgl && <div className="gt-nowebgl">{tr(lang, 'noWebgl')}</div>}
-        <button type="button" className="gt-icon-btn gt-reset" onClick={resetView} title={tr(lang, 'resetView')} aria-label={tr(lang, 'resetView')}>
-          <Icon name="centerFocus" size={24} />
-        </button>
-        <SideNav lang={lang} count={N} slide={slide} onGo={go} />
+        {/* Everything that steers the build, kept together round it. */}
+        <div className="gt-controls">
+          <AutoButton lang={lang} auto={auto} onToggle={() => setAuto((a) => !a)} />
+          <button type="button" className="gt-icon-btn gt-reset" onClick={resetView} title={tr(lang, 'resetView')} aria-label={tr(lang, 'resetView')}>
+            <Icon name="centerFocus" size={24} />
+          </button>
+          <SideNav lang={lang} count={N} slide={slide} onGo={go} />
+        </div>
         <div className="gt-game-hud" ref={hudRef} />
       </div>
       <StepCard
@@ -250,7 +254,7 @@ export function BuilderView(props: BuilderViewProps) {
         game={game}
         onPlay={game && !noWebgl ? () => { setAuto(false); setPlaying(true) } : undefined}
       />
-      <StepBar lang={lang} count={N} slide={slide} auto={auto} onGo={go} onToggleAuto={() => setAuto((a) => !a)} />
+      <StepBar lang={lang} count={N} slide={slide} onGo={go} />
     </div>
   )
 }

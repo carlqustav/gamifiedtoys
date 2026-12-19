@@ -387,7 +387,9 @@ describe('which builds get the drift game', () => {
       .filter(isAuthored)
       .filter((b) => b.parts.some((p) => product.partTypes[p.type].kind === 'caster'))
       .map((b) => b.id)
-    expect(DREAMER_GAMES.map((g) => g.build).sort()).toEqual(swirly.sort())
+    const { DRIFT_TEXT } = await import('../src/games/drift/text')
+    const drift = DREAMER_GAMES.filter((g) => g.title === DRIFT_TEXT.title)
+    expect(drift.map((g) => g.build).sort()).toEqual(swirly.sort())
     expect(swirly.sort()).toEqual(['long-ride', 'scooter-board', 'swirly-ride', 'wheely-cart'])
     for (const g of DREAMER_GAMES) {
       expect(g.title.tr).toBeTruthy()

@@ -68,27 +68,37 @@ function parquet(seed: number): CanvasTexture {
   const r = rng(seed ^ 0x5a5a)
   const [c, g] = canvas(512, 512)
   const plankW = 512 / 8
+  // The texture repeats, so each row of planks must wrap round: a plank that
+  // runs off the right edge carries on, same colour and grain, at the left.
+  const plank = (x: number, top: number, len: number, colour: string, grain: readonly number[]) => {
+    g.fillStyle = colour
+    g.fillRect(x, top, len, plankW)
+    g.globalAlpha = 0.08
+    g.strokeStyle = '#6b4526'
+    for (let k = 0; k < grain.length; k += 4) {
+      const y = top + 6 + grain[k] * (plankW - 12)
+      g.beginPath()
+      g.moveTo(x, y)
+      g.bezierCurveTo(x + len * 0.3, y + (grain[k + 1] - 0.5) * 8, x + len * 0.7, y + (grain[k + 2] - 0.5) * 8, x + len, y)
+      g.lineWidth = 1 + grain[k + 3] * 2
+      g.stroke()
+    }
+    g.globalAlpha = 1
+    g.fillStyle = 'rgba(80, 50, 25, 0.35)'
+    g.fillRect(x, top, 2, plankW)
+  }
   for (let row = 0; row < 8; row++) {
-    let x = -r() * 300
-    while (x < 512) {
-      const len = 220 + r() * 260
-      const l = 62 + r() * 8
-      g.fillStyle = `hsl(${30 + r() * 6}, ${42 + r() * 10}%, ${l}%)`
-      g.fillRect(x, row * plankW, len, plankW)
-      // Grain.
-      g.globalAlpha = 0.08
-      g.strokeStyle = '#6b4526'
-      for (let k = 0; k < 5; k++) {
-        const y = row * plankW + 6 + r() * (plankW - 12)
-        g.beginPath()
-        g.moveTo(x, y)
-        g.bezierCurveTo(x + len * 0.3, y + (r() - 0.5) * 8, x + len * 0.7, y + (r() - 0.5) * 8, x + len, y)
-        g.lineWidth = 1 + r() * 2
-        g.stroke()
-      }
-      g.globalAlpha = 1
-      g.fillStyle = 'rgba(80, 50, 25, 0.35)'
-      g.fillRect(x, row * plankW, 2, plankW)
+    const top = row * plankW
+    const start = r() * 512
+    let x = start
+    while (x < start + 512) {
+      // The last plank of the row ends exactly where the first one began.
+      let len = 220 + r() * 260
+      if (start + 512 - (x + len) < 120) len = start + 512 - x
+      const colour = `hsl(${30 + r() * 6}, ${42 + r() * 10}%, ${62 + r() * 8}%)`
+      const grain = Array.from({ length: 20 }, () => r())
+      plank(x, top, len, colour, grain)
+      plank(x - 512, top, len, colour, grain)
       x += len
     }
     g.fillStyle = 'rgba(80, 50, 25, 0.3)'

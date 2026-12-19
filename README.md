@@ -6,9 +6,9 @@ The first product is the **MODU Dreamer set**: 7 foam blocks, 18 pegs, 4 swirly 
 
 ## What the guide does
 
-- **Catalog**: all 27 builds with rendered thumbnails, filters, ages, build time and step count.
-- **Builder**, one build at a time, as slides: step pills along the bottom, and the previous and next step on the left and right edges of the screen:
-  1. **Result** (★): the finished build on a turntable, with a description, the booklet tip, a safety note for swirly-wheel builds, **Start building**, and the build's mini game: **Living Room Drift** on the four builds that ride on swirly wheels: Scooter Board, Wheely Cart, Swirly Ride and Long Ride (see below). Other builds show the button marked "soon".
+- **Catalog**: all 27 builds with rendered thumbnails, filters, ages, build time and step count. A build with a mini game has a second badge of its own, a game controller in teal, in the corner opposite "3D".
+- **Builder**, one build at a time, as slides: step pills along the bottom; on the 3D view, the previous and next step on its sides, autoplay in its bottom-left corner and "reset view" in its bottom-right corner. On a wide screen the stage is capped, so these controls stay close together around the build:
+  1. **Result** (★): the finished build on a turntable, with a description, the booklet tip, a safety note for swirly-wheel builds, **Start building**, and the build's mini game: **Living Room Drift** on the four builds that ride on swirly wheels (Scooter Board, Wheely Cart, Swirly Ride and Long Ride) and **Balance Tower** on the Balance Board (see below). Other builds show the button marked "soon".
   2. **Parts**: everything the build needs, laid out on a mat in front of it.
   3. **Steps 1…N**: parts fly from the mat and slide into their holes. The target holes glow orange and dashed guides show the insertion path.
 
@@ -21,8 +21,8 @@ The first product is the **MODU Dreamer set**: 7 foam blocks, 18 pegs, 4 swirly 
 The mini game of the four builds on swirly wheels: Scooter Board, Wheely Cart, Swirly Ride and Long Ride. The finished build drifts round a living room seen from above, in the guide's own 3D scene.
 
 - **The room** is new every round: a figure 8 of straights and rounded bends, crossing itself on a straight in the middle, lined with cushions, book stacks and toy blocks (none in the way at the crossing). Sheets of paper on the floor carry arrows drawn in crayon, as if by a child, pointing the way and into the bends ahead. The room is sized to the track, with a sofa, TV, shelf, armchairs, plants, a rug and a coffee table placed wherever they clear it. It is all drawn from boxes, cylinders and canvas textures, so it adds no download.
-- **The rider**: a gingerbread-cookie toddler sits on the build holding its handles (icing piped on, chocolate-chip eyes, gumdrop buttons). It leans into the turns, wobbles after a crash and cheers at each lap. Long Ride drives towards its handles' end, so the toddler faces the way it goes.
-- **Driving**: the car drives itself. Steer with the ◀ ▶ buttons on screen, or the ← → keys (A and D work too). The buttons are arcade-style domes in the product's block colour (`--gt-block`), or the store theme's secondary teal `#51a1a1` (`--gt-secondary`) when there is none; pale colourways get a dark arrow. Holding a turn swings the tail out; the swirly wheels swivel into the slide and leave skid marks. Stuck? The ↻ button under ×, or R, puts the car back in the middle of its lane; a drift in progress is lost, but it is not a crash.
+- **The rider**: a flat cut-out gingerbread cookie sits on the build holding its handles (an icing outline, chocolate-chip eyes, an icing smile, gumdrop buttons, zigzag icing on the wrists and ankles). It leans into the turns, wobbles after a crash and cheers at each lap. Long Ride drives towards its handles' end, so the toddler faces the way it goes.
+- **Driving**: the car drives itself. Steer with the ◀ ▶ buttons on screen, or the ← → keys (A and D work too). The buttons are 90s arcade buttons, with a concave cap for the finger, in the product's block colour (`--gt-block`), or the store theme's secondary teal `#51a1a1` (`--gt-secondary`) when there is none; pale colourways get a dark arrow. Holding a turn swings the tail out; the swirly wheels swivel into the slide and leave skid marks. Stuck? The ↻ button under ×, or R, puts the car back in the middle of its lane; a drift in progress is lost, but it is not a crash.
 - **Scoring**:
   - A drift earns points as it goes, and the longer it lasts, the higher its multiplier (×1, plus 1 every 1.2 s, up to ×9).
   - Points are saved when the drift ends.
@@ -31,6 +31,17 @@ The mini game of the four builds on swirly wheels: Scooter Board, Wheely Cart, S
   - A round lasts one minute. When time runs out, the drift in progress is saved.
 - **Laps** follow the car along its own lane through the crossing, so a lap is the whole 8, and turning off at the crossing earns nothing.
 - **End screen**: "Bed time!", "Food time!" or "Bath time!", with the score, the best drift, laps, crashes and the best score on this device. **Play again** builds a new room. Pressing Play while the build is still flying in finishes it at once; **Back to the build** (or Esc) returns to the Result slide as it was.
+- **Camera**: the room is seen from above, following the car; wide screens see more of the room. The car is drawn between the 120 Hz physics steps, so it moves smoothly at any frame rate.
+
+## Balance Tower
+
+The Balance Board's mini game, a first version to build on. The board (the round block under the base) stands on a play mat, seen from the front.
+
+- **Blocks fall** one at a time from above, Tetris-like: squares, rounds and angles from the set, faster as the minute goes on. A pale ghost shows where the falling block would land.
+- **Slide the board** with the ◀ ▶ buttons or the ← → keys (A and D too) to catch them. Caught blocks stack up; one on the board scores 10, one a row higher 20, and so on.
+- **Keep it level**: weight off-centre tips the board, more so as the stack grows. Sliding towards the low side swings the stack back. Tipped too far, the top block on the low side falls off and takes its points with it.
+- **Full rows clear**: a row covering the board from end to end disappears for 100 points, and what was above it drops down.
+- **Rounds** last one minute and end on the same "Bed time / Food time / Bath time" screen, with blocks caught, rows cleared, blocks dropped and the best score on this device.
 
 ## Commands
 
@@ -47,7 +58,7 @@ On this Windows machine, run Vitest from PowerShell. Started from Git Bash, it f
 
 ## Putting it on the store
 
-`dist/modu-dreamer.html` is the whole guide, game included: about 1,031 kB, 324 kB gzipped, with no other requests. Host it anywhere and link to it from the product page:
+`dist/modu-dreamer.html` is the whole guide, games included: about 1,100 kB, 341 kB gzipped, with no other requests. Host it anywhere and link to it from the product page:
 
 ```html
 <script src="https://…/toy-guide-launcher.js" defer></script>
@@ -98,6 +109,7 @@ src/engine/        framework-free three.js engine, toy-agnostic
 src/games/drift/   Living Room Drift: figure-8 track and room generator, gingerbread rider, car physics, scoring and the round
                    (plain TypeScript), the room's meshes, the HUD, and the Minigame that ties them
                    to the viewer
+src/games/balance/ Balance Tower: the round (plain TypeScript), its HUD (sharing the drift game's styles) and its Minigame
 src/icons.ts       UI icons: Material Symbols Rounded, like the store's own (see below)
 src/toys/modu/     MODU parts (dimensions, hole layouts, procedural meshes), colourways,
                    the 27-build catalog, the 27 authored builds, and which builds have games
@@ -105,11 +117,11 @@ src/ui/            React UI: catalog, builder, step bar, step card, i18n, styles
                    navigation (the way back to the product page)
 src/products/      one entry per product → one HTML file each
 src/launcher/      the store-side launcher that completes the guide link
-tests/             player, path, tray, navigation and drift-game tests; validator for every authored build
+tests/             player, path, tray, navigation, drift-game and balance-game tests; validator for every authored build
 scripts/           single-file build, snapshots, booklet renderer
 ```
 
-`BuildPlayer`, `path`, `tray`, `connections`, `navigation` and the drift game's track, physics, scoring and round are plain TypeScript, with no three.js and no DOM, and fully unit-tested.
+`BuildPlayer`, `path`, `tray`, `connections`, `navigation` the drift game's track, physics, scoring and round, and the balance game's round are plain TypeScript, with no three.js and no DOM, and fully unit-tested.
 
 **Icons**: hupalupa.store's theme ships T-Soft's own `tsoft-icon` font (`ti-` classes) for cart, heart and arrows, and its header and slider icons are inline Google Material Symbols. The guide inlines Material Symbols too (Rounded, weight 300, Apache-2.0) as SVG paths in `src/icons.ts`, so nothing loads from outside the file.
 

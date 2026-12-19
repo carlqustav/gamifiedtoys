@@ -1,22 +1,25 @@
-// The drift game's rider: a gingerbread-cookie toddler sitting on the build,
-// holding its handles. Procedural like the rest of the room: puffy cookie
-// shapes (flattened front to back, as a cookie is), icing piped on as tubes,
-// chocolate-chip eyes and gumdrop buttons. It leans into the turns, wobbles
-// after a crash and cheers when a lap is done.
+// The drift game's rider: a gingerbread-man cookie, cut out of a flat sheet of
+// dough like the real thing (a bevelled slab with the classic silhouette),
+// with white icing piped round its outline, chocolate-chip eyes, an icing
+// smile, gumdrop buttons and zigzags at the wrists and ankles. It sits on the
+// build "folded" at the hips, legs along the seat, and holds the handles. It
+// leans into the turns, wobbles after a crash and cheers when a lap is done.
 //
 // Rider space: origin where the rider sits on the seat, +x the way it faces,
 // +y up, +z to its right. All sizes in cm, like the engine.
 import {
   CanvasTexture,
-  CapsuleGeometry,
   CatmullRomCurve3,
+  ExtrudeGeometry,
   Group,
   Mesh,
   MeshStandardMaterial,
-  Quaternion,
+  RepeatWrapping,
+  Shape,
   SphereGeometry,
   SRGBColorSpace,
   TubeGeometry,
+  Vector2,
   Vector3,
   type BufferGeometry,
   type Material,
@@ -30,6 +33,19 @@ export interface RiderSeat {
   /** Where its hands hold on, build-local cm: one point for both hands (spread across), or one per hand. */
   readonly hands: readonly (readonly [number, number, number])[]
 }
+
+type P2 = readonly [number, number]
+
+/** Thickness of the dough sheet and its rounded edge, cm. */
+const DEPTH = 2.6
+const BEVEL = 0.8
+/** Where a flat face of a piece is, from its middle. */
+const FACE = DEPTH / 2 + BEVEL
+const ICING_R = 0.42
+const Y = new Vector3(0, 1, 0)
+/** Arm length as modelled; arms stretch from 9 to 21 cm to reach a handle. */
+const ARM = 12
+const ARM_HALF_W = 2.5
 
 /** Baked-biscuit look: a warm base with darker freckles and paler patches. */
 function biscuit(): CanvasTexture {
@@ -49,31 +65,93 @@ function biscuit(): CanvasTexture {
   }
   const t = new CanvasTexture(c)
   t.colorSpace = SRGBColorSpace
+  t.wrapS = RepeatWrapping
+  t.wrapT = RepeatWrapping
+  // Extruded shapes get UVs in cm: one texture tile per 14 cm.
+  t.repeat.set(1 / 14, 1 / 14)
   return t
 }
 
-const Y = new Vector3(0, 1, 0)
-/** Arm length as modelled; arms stretch from 9 to 21 cm to reach a handle. */
-const ARM = 12
-
-/** Ellipsoid centre and radii; `front` gives a point on its +x face at (y, z). */
-interface Blob {
-  c: Vector3
-  r: Vector3
+/** A smooth closed outline through the control points, counter-clockwise. */
+function outline(ctrl: readonly P2[], n: number): P2[] {
+  const curve = new CatmullRomCurve3(
+    ctrl.map(([u, v]) => new Vector3(u, v, 0)),
+    true,
+    'centripetal',
+  )
+  const pts: P2[] = curve.getSpacedPoints(n).slice(0, n).map((p) => [p.x, p.y])
+  let area = 0
+  for (let i = 0; i < pts.length; i++) {
+    const [a, b] = [pts[i], pts[(i + 1) % pts.length]]
+    area += a[0] * b[1] - b[0] * a[1]
+  }
+  return area < 0 ? pts.reverse() : pts
 }
 
-function onFront(b: Blob, y: number, z: number, out = 0.25): Vector3 {
-  const k = 1 - ((y - b.c.y) / b.r.y) ** 2 - ((z - b.c.z) / b.r.z) ** 2
-  return new Vector3(b.c.x + b.r.x * Math.sqrt(Math.max(0, k)) + out, y, z)
+/** The outline moved inwards by d (for a counter-clockwise outline). */
+function inset(pts: readonly P2[], d: number): P2[] {
+  const n = pts.length
+  return pts.map((p, i) => {
+    const a = pts[(i - 1 + n) % n]
+    const b = pts[(i + 1) % n]
+    const tx = b[0] - a[0]
+    const ty = b[1] - a[1]
+    const l = Math.hypot(tx, ty) || 1
+    return [p[0] - (ty / l) * d, p[1] + (tx / l) * d] as const
+  })
+}
+
+/** A rounded stub (arm or leg) along +v from 0 to len, half-width w. */
+function stub(len: number, w: number): P2[] {
+  return outline(
+    [
+      [-w, 0.6],
+      [-w * 0.6, 0],
+      [w * 0.6, 0],
+      [w, 0.6],
+      [w * 1.02, len * 0.55],
+      [w * 0.95, len - w],
+      [w * 0.55, len - 0.15],
+      [0, len + 0.1],
+      [-w * 0.55, len - 0.15],
+      [-w * 0.95, len - w],
+      [-w * 1.02, len * 0.55],
+    ],
+    48,
+  )
+}
+
+/** Head and body in one piece: a big round head on a small body (u across, v up). */
+function bodyOutline(): P2[] {
+  const head: P2 = [0, 23.5]
+  const R = 8.6
+  const ctrl: P2[] = [
+    [4.6, 0],
+    [6.3, 1.4],
+    [6.8, 6.5],
+    [6.1, 11.5],
+    [4.4, 14.2],
+    [2.9, 15.4],
+  ]
+  // Over the top of the head, from the right of the neck to the left.
+  const a0 = Math.atan2(15.6 - head[1], 3.2)
+  for (let i = 1; i < 12; i++) {
+    const a = a0 + ((Math.PI - 2 * a0) * i) / 12
+    ctrl.push([head[0] + Math.cos(a) * R, head[1] + Math.sin(a) * R])
+  }
+  ctrl.push([-2.9, 15.4], [-4.4, 14.2], [-6.1, 11.5], [-6.8, 6.5], [-6.3, 1.4], [-4.6, 0])
+  return outline(ctrl, 120)
 }
 
 export class Rider {
   readonly group = new Group()
   private readonly upper = new Group()
-  private readonly arms: { pivot: Group; rest: Vector3; side: number; arm: Mesh; hand: Mesh; cuff: Mesh }[] = []
+  private readonly arms: { pivot: Group; rest: Vector3; side: number; piece: Group; cuff: Group }[] = []
   private readonly geos: BufferGeometry[] = []
   private readonly mats: Material[] = []
   private readonly tex = biscuit()
+  private readonly cookie: Material
+  private readonly icing: Material
   private lean = 0
   private wobble = 0
   private cheer = 0
@@ -85,8 +163,8 @@ export class Rider {
    */
   constructor(hands: readonly Vector3[]) {
     this.group.name = 'drift-rider'
-    const cookie = this.mat(new MeshStandardMaterial({ color: '#c0713a', map: this.tex, roughness: 0.78 }))
-    const icing = this.mat(new MeshStandardMaterial({ color: '#fffaf2', roughness: 0.38 }))
+    this.cookie = this.mat(new MeshStandardMaterial({ color: '#c0713a', map: this.tex, roughness: 0.8 }))
+    this.icing = this.mat(new MeshStandardMaterial({ color: '#fffaf2', roughness: 0.38 }))
     const choc = this.mat(new MeshStandardMaterial({ color: '#3a2213', roughness: 0.3 }))
     const blush = this.mat(new MeshStandardMaterial({ color: '#f08c8c', roughness: 0.6 }))
     const gum = ['#e2453a', '#3fae4f', '#f2c14e'].map((color) => this.mat(new MeshStandardMaterial({ color, roughness: 0.25 })))
@@ -94,99 +172,61 @@ export class Rider {
     // The legs stay on the seat; everything above the hips leans.
     this.group.add(this.upper)
 
-    // Torso and head: big round head on a small body, toddler-style.
-    const torso: Blob = { c: new Vector3(0, 9, 0), r: new Vector3(5.2, 9.5, 7.6) }
-    const head: Blob = { c: new Vector3(0.4, 26.5, 0), r: new Vector3(6.6, 9.2, 9.8) }
-    this.blob(torso, cookie, this.upper)
-    this.blob(head, cookie, this.upper)
-
-    // Legs straight out along the seat, feet up.
+    // Head and body: the cookie stands up, its front face towards +x.
+    // Piece space (u, v, w) → rider (-w… ): turned so w (the thickness) is +x.
+    const body = this.piece(bodyOutline(), this.upper)
+    body.rotation.y = Math.PI / 2
+    body.position.y = BEVEL
+    // Face and buttons, on the front face (piece +w).
     for (const side of [-1, 1]) {
-      const hip = new Vector3(1.5, 3.4, side * 4.2)
-      const foot = new Vector3(14.5, 3.6, side * 4.8)
-      this.limb(hip, foot, 3.3, cookie, this.group)
-      const f = this.add(new SphereGeometry(1, 16, 12), cookie, this.group)
-      f.scale.set(2.6, 3.6, 3.3)
-      f.position.copy(foot).add(new Vector3(0.8, 1, 0))
-      // Icing zigzag round the ankle.
-      this.zigzag(foot.clone().add(new Vector3(-3.2, 0, 0)), new Vector3(1, 0, 0), 3.55, icing, this.group)
+      const eye = this.add(new SphereGeometry(1, 14, 10), choc, body)
+      eye.position.set(side * 3.1, 25, FACE)
+      eye.scale.set(1.25, 1.5, 0.55)
+      const glint = this.add(new SphereGeometry(0.4, 8, 6), this.icing, body)
+      glint.position.set(side * 3.1 - 0.4, 25.6, FACE + 0.5)
+      const cheek = this.add(new SphereGeometry(1, 12, 8), blush, body)
+      cheek.position.set(side * 5.3, 21.8, FACE)
+      cheek.scale.set(1.5, 1.1, 0.3)
     }
-
-    // Arms: from the shoulders towards the handles.
-    for (const side of [-1, 1]) {
-      const shoulder = new Vector3(0.6, 15, side * 7)
-      const pivot = new Group()
-      pivot.position.copy(shoulder)
-      this.upper.add(pivot)
-      // Built along +y, ARM long; the pivot turns it and update() stretches it to the handle.
-      const arm = this.add(new CapsuleGeometry(2.6, ARM - 2.6, 4, 12), cookie, pivot)
-      const hand = this.add(new SphereGeometry(3, 14, 10), cookie, pivot)
-      const cuff = this.zigzag(new Vector3(), Y, 2.85, icing, pivot)
-      const target = hands.length === 1 ? hands[0].clone().add(new Vector3(0, 0, side * 6)) : hands[side < 0 ? 0 : 1].clone()
-      this.arms.push({ pivot, rest: target, side, arm, hand, cuff })
-    }
-
-    // The face, piped on the front of the head.
-    for (const side of [-1, 1]) {
-      const eye = this.add(new SphereGeometry(1.45, 12, 10), choc, this.upper)
-      eye.position.copy(onFront(head, 28.6, side * 3.6, -0.35))
-      eye.scale.set(0.6, 1.15, 1)
-      const glint = this.add(new SphereGeometry(0.42, 8, 6), icing, this.upper)
-      glint.position.copy(onFront(head, 29.3, side * 3.6 - 0.45, 0.35))
-      const cheek = this.add(new SphereGeometry(1.7, 12, 8), blush, this.upper)
-      cheek.position.copy(onFront(head, 25.2, side * 6.1, -0.5))
-      cheek.scale.set(0.35, 0.8, 1)
-      // Eyebrows: little icing arcs.
-      this.pipe(
-        [-1, -0.3, 0.3, 1].map((u) => onFront(head, 31.3 + (1 - u * u) * 0.6, side * 3.6 + u * 1.8, 0.2)),
-        0.42,
-        icing,
-        this.upper,
-      )
-    }
-    // A big smile.
     this.pipe(
       Array.from({ length: 9 }, (_, i) => {
         const a = -1 + (2 * i) / 8
-        return onFront(head, 24.4 - Math.cos(a * 1.1) * 2.1, a * 3.8, 0.15)
+        return new Vector3(a * 3.4, 21 - Math.cos(a * 1.15) * 1.8, FACE)
       }),
-      0.55,
-      icing,
-      this.upper,
+      0.5,
+      body,
     )
-    // Icing scallops round the face, and a curl on top (what the camera mostly sees).
-    this.pipe(
-      Array.from({ length: 48 }, (_, i) => {
-        // Just in front of the head's outline, with a wavy (scalloped) edge.
-        const a = (i / 48) * Math.PI * 2
-        const k = 0.92 + 0.025 * Math.sin(a * 10)
-        return new Vector3(
-          head.c.x + head.r.x * Math.sqrt(1 - k * k) + 0.15,
-          head.c.y + Math.sin(a) * head.r.y * k,
-          head.c.z + Math.cos(a) * head.r.z * k,
-        )
-      }),
-      0.45,
-      icing,
-      this.upper,
-      true,
-    )
-    this.pipe(
-      Array.from({ length: 22 }, (_, i) => {
-        const a = (i / 21) * Math.PI * 3.2
-        const rad = 3.6 * (1 - i / 26)
-        return new Vector3(head.c.x + Math.cos(a) * rad, head.c.y + head.r.y - 0.3 - (rad * rad) / 30, Math.sin(a) * rad)
-      }),
-      0.55,
-      icing,
-      this.upper,
-    )
-    // Gumdrop buttons down the tummy.
-    ;[13.5, 9.5, 5.5].forEach((y, i) => {
-      const b = this.add(new SphereGeometry(1.5, 14, 10), gum[i], this.upper)
-      b.position.copy(onFront(torso, y, 0, -0.2))
-      b.scale.set(0.8, 0.9, 1)
+    ;[11, 7.5, 4].forEach((v, i) => {
+      const b = this.add(new SphereGeometry(1, 14, 10), gum[i], body)
+      b.position.set(0, v, FACE + 0.2)
+      b.scale.set(1.45, 1.35, 0.9)
     })
+
+    // Legs: the cookie is folded at the hips, legs flat along the seat.
+    // Piece u across, v along the leg (→ +x), w up.
+    for (const side of [-1, 1]) {
+      const leg = this.piece(stub(13, 2.6), this.group)
+      leg.rotation.set(-Math.PI / 2, 0, -Math.PI / 2)
+      leg.position.set(-0.5, FACE, side * 3.5)
+      this.zigzag(leg, 9.5, 2.1, [FACE])
+    }
+
+    // Arms: flat stubs from the shoulders towards the handles. Built along +y
+    // in the pivot's frame, its thickness along x (so pointing forward, the
+    // flat face looks up); the pivot turns them and update() stretches them.
+    for (const side of [-1, 1]) {
+      const pivot = new Group()
+      pivot.position.set(0, 12.6, side * 5.4)
+      this.upper.add(pivot)
+      const piece = this.piece(stub(ARM, ARM_HALF_W), pivot)
+      piece.rotation.y = Math.PI / 2
+      const cuff = new Group()
+      cuff.rotation.y = Math.PI / 2
+      pivot.add(cuff)
+      this.zigzag(cuff, 0, ARM_HALF_W - 0.4, [FACE, -FACE])
+      const target = hands.length === 1 ? hands[0].clone().add(new Vector3(0, 0, side * 6)) : hands[side < 0 ? 0 : 1].clone()
+      this.arms.push({ pivot, rest: target, side, piece, cuff })
+    }
   }
 
   private mat<M extends Material>(m: M): M {
@@ -203,37 +243,43 @@ export class Rider {
     return m
   }
 
-  private blob(b: Blob, mat: Material, parent: Object3D): Mesh {
-    const m = this.add(new SphereGeometry(1, 32, 24), mat, parent)
-    m.position.copy(b.c)
-    m.scale.copy(b.r)
-    return m
-  }
-
-  private limb(a: Vector3, b: Vector3, radius: number, mat: Material, parent: Object3D): Mesh {
-    const d = b.clone().sub(a)
-    const m = this.add(new CapsuleGeometry(radius, Math.max(0.1, d.length()), 4, 12), mat, parent)
-    m.position.copy(a).add(b).multiplyScalar(0.5)
-    m.quaternion.setFromUnitVectors(Y, d.normalize())
-    return m
+  /**
+   * A cut-out piece of dough in piece space: the outline in (u, v), the
+   * thickness along w, icing piped just inside the edge on both faces.
+   */
+  private piece(pts: readonly P2[], parent: Object3D): Group {
+    const g = new Group()
+    parent.add(g)
+    const shape = new Shape(pts.map(([u, v]) => new Vector2(u, v)))
+    const geo = new ExtrudeGeometry(shape, {
+      depth: DEPTH,
+      bevelEnabled: true,
+      bevelThickness: BEVEL,
+      bevelSize: BEVEL,
+      bevelSegments: 3,
+      curveSegments: 6,
+    })
+    geo.translate(0, 0, -DEPTH / 2)
+    this.add(geo, this.cookie, g)
+    const ring = inset(pts, 1.15)
+    for (const w of [FACE, -FACE]) this.pipe(ring.map(([u, v]) => new Vector3(u, v, w)), ICING_R, g, true)
+    return g
   }
 
   /** A piped line of icing through the points. */
-  private pipe(points: Vector3[], radius: number, mat: Material, parent: Object3D, closed = false): Mesh {
+  private pipe(points: Vector3[], radius: number, parent: Object3D, closed = false): Mesh {
     const curve = new CatmullRomCurve3(points, closed)
-    const m = this.add(new TubeGeometry(curve, points.length * 6, radius, 6, closed), mat, parent)
+    const m = this.add(new TubeGeometry(curve, points.length * 4, radius, 6, closed), this.icing, parent)
     m.castShadow = false
     return m
   }
 
-  /** Icing zigzag round a limb at `at`, the limb running along `axis`. */
-  private zigzag(at: Vector3, axis: Vector3, radius: number, mat: Material, parent: Object3D): Mesh {
-    const q = new Quaternion().setFromUnitVectors(Y, axis.clone().normalize())
-    const pts = Array.from({ length: 24 }, (_, i) => {
-      const a = (i / 24) * Math.PI * 2
-      return new Vector3(Math.cos(a) * radius, i % 2 ? 0.8 : -0.8, Math.sin(a) * radius).applyQuaternion(q).add(at)
-    })
-    return this.pipe(pts, 0.42, mat, parent, true)
+  /** An icing zigzag across a stub at v, half-width w, on the given faces. */
+  private zigzag(parent: Object3D, v: number, w: number, faces: readonly number[]): void {
+    for (const face of faces) {
+      const pts = Array.from({ length: 7 }, (_, i) => new Vector3(-w + (2 * w * i) / 6, v + (i % 2 ? 0.75 : -0.75), face))
+      this.pipe(pts, ICING_R, parent)
+    }
   }
 
   crashed(): void {
@@ -263,11 +309,9 @@ export class Rider {
     for (const a of this.arms) {
       const shoulder = a.pivot.position.clone().applyEuler(this.upper.rotation).add(this.upper.position)
       const hold = a.rest.clone().sub(shoulder)
-      const reach = Math.min(21, Math.max(9, hold.length() - 2.5)) * (1 - up) + ARM * up
-      a.arm.scale.y = reach / ARM
-      a.arm.position.y = reach / 2
-      a.hand.position.y = reach + 0.5
-      a.cuff.position.y = reach - 2.4
+      const reach = Math.min(21, Math.max(9, hold.length() - 1.5)) * (1 - up) + ARM * up
+      a.piece.scale.y = reach / ARM
+      a.cuff.position.y = reach - 3.2
       const cheer = new Vector3(0.15, 1, a.side * 0.45).normalize()
       const wave = Math.sin(this.time * 14 + a.side) * 0.12 * up
       const dir = hold.normalize().multiplyScalar(1 - up).add(cheer.multiplyScalar(up)).normalize()

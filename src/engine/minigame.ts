@@ -1,7 +1,8 @@
 // Contract for the per-build minigames. A product lists its games
 // (Product.minigames); the finished-build slide offers a build's game with its
 // "Mini game" button, and shows the button as "Soon" for builds without one.
-// The first game is src/games/drift (Scooter Board and Long Ride).
+// Games: src/games/drift (the builds on swirly wheels) and src/games/balance
+// (the Balance Board).
 //
 // A game runs inside the same three.js world as the building guide instead of
 // a separate scene: it gets the live viewer (renderer, scene, camera, orbit

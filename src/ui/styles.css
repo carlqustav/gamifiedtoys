@@ -294,6 +294,27 @@ a:focus-visible,
   color: var(--gt-primary-ink);
 }
 
+/* Builds with a mini game: a badge of its own, a game controller in the
+   opposite corner from "3D". */
+.gt-badge.gt-badge-game {
+  left: auto;
+  right: 8px;
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  background: var(--gt-secondary, #51a1a1);
+  color: #fff;
+}
+
+.gt-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 .gt-build-name {
   margin: 10px 4px 2px;
   font-size: 17px;
@@ -335,11 +356,33 @@ a:focus-visible,
   cursor: grabbing;
 }
 
-.gt-reset {
+/* The build's own controls (autoplay, reset view, previous and next step)
+   sit in one frame round the model: the whole 3D view on phones, a band
+   no wider than 760px in the middle of it on wide screens. */
+.gt-controls {
   position: absolute;
-  right: 12px;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.gt-controls > * {
+  pointer-events: auto;
+}
+
+.gt-reset,
+.gt-auto {
+  position: absolute;
   bottom: 12px;
   color: var(--gt-ink);
+}
+
+.gt-reset {
+  right: max(12px, env(safe-area-inset-right));
+}
+
+.gt-auto {
+  left: max(12px, env(safe-area-inset-left));
 }
 
 /* A game's HUD (see src/games) over the canvas. */
@@ -361,8 +404,7 @@ a:focus-visible,
 
 .gt-playing .gt-card,
 .gt-playing .gt-stepbar,
-.gt-playing .gt-reset,
-.gt-playing .gt-side {
+.gt-playing .gt-controls {
   display: none;
 }
 
@@ -567,7 +609,7 @@ a:focus-visible,
   cursor: default;
 }
 
-/* Previous and next step: on the left and right edges of the 3D view. */
+/* Previous and next step: left and right of the build. */
 .gt-side {
   position: absolute;
   top: 50%;
@@ -702,23 +744,50 @@ a:focus-visible,
 
 /* Wide screens: step card beside the 3D view. */
 @media (min-width: 900px) and (min-aspect-ratio: 5/4) {
-  /* A gutter right of the card for the next-step button. */
   .gt-builder {
-    grid-template-columns: minmax(0, 1fr) 380px 76px;
+    grid-template-columns: minmax(0, 1fr) 380px;
     grid-template-rows: minmax(0, 1fr) auto;
+    width: 100%;
+    max-width: 1440px;
+    margin: 0 auto;
+    padding-right: 16px;
   }
 
-  /* Previous and next step on the window's own edges. */
-  .gt-side {
-    position: fixed;
+  /* A game takes the whole width. */
+  .gt-builder.gt-playing {
+    max-width: none;
+    padding-right: 0;
+  }
+
+  /* Compact: the build's controls close round the model, not out at the
+     window's edges. */
+  .gt-controls {
+    left: 50%;
+    width: min(100% - 24px, 760px);
+    top: 12px;
+    bottom: 4px;
+    transform: translateX(-50%);
+  }
+
+  .gt-reset,
+  .gt-auto {
+    bottom: 0;
+  }
+
+  .gt-reset {
+    right: 6px;
+  }
+
+  .gt-auto {
+    left: 6px;
   }
 
   .gt-side-prev {
-    left: max(16px, env(safe-area-inset-left));
+    left: 0;
   }
 
   .gt-side-next {
-    right: max(12px, env(safe-area-inset-right));
+    right: 0;
   }
 
   .gt-stage {

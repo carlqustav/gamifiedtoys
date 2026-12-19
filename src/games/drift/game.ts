@@ -61,6 +61,8 @@ export class DriftGame {
   private lastS: number
   private cooldown = 0
   private acc = 0
+  /** The car before the last physics step, for drawing between steps. */
+  private readonly prev: Car
 
   constructor(track: Track, size: CarSize, opts: GameOptions = {}) {
     this.track = track
@@ -71,6 +73,7 @@ export class DriftGame {
     this.countdown = opts.countdown ?? COUNTDOWN_SECONDS
     const { p, t } = pointAt(track, -START_BACK)
     this.car = { x: p[0], y: p[1], heading: Math.atan2(t[1], t[0]), vx: 0, vy: 0 }
+    this.prev = { ...this.car }
     this.lastS = locate(track, p[0], p[1]).s
     this.progress = -START_BACK
     if (this.countdown <= 0) this.phase = 'running'
@@ -87,6 +90,26 @@ export class DriftGame {
 
   get speed(): number {
     return speedOf(this.car)
+  }
+
+  /**
+   * The car as it should be drawn now: between its last two physics steps.
+   * Physics runs in fixed 1/120 s steps, so a display frame gets 0, 1, 2 or 3
+   * of them; drawing the last step as is makes the car stutter.
+   */
+  get pose(): Car {
+    const a = Math.min(1, this.acc / SUBSTEP)
+    const p = this.prev
+    const c = this.car
+    let dh = c.heading - p.heading
+    dh = Math.atan2(Math.sin(dh), Math.cos(dh))
+    return {
+      x: p.x + (c.x - p.x) * a,
+      y: p.y + (c.y - p.y) * a,
+      heading: p.heading + dh * a,
+      vx: p.vx + (c.vx - p.vx) * a,
+      vy: p.vy + (c.vy - p.vy) * a,
+    }
   }
 
   /** Arc length of the car's place on the track (0 at the start line). */
@@ -114,6 +137,7 @@ export class DriftGame {
     c.vx = 0
     c.vy = 0
     this.steer = 0
+    Object.assign(this.prev, c)
     this.cooldown = CRASH_COOLDOWN
     const lost = this.score.crash()
     return [{ type: 'reset', lost: lost?.points ?? 0 }]
@@ -140,6 +164,7 @@ export class DriftGame {
     this.acc += dt
     while (this.acc >= SUBSTEP) {
       this.acc -= SUBSTEP
+      Object.assign(this.prev, this.car)
       this.substep(SUBSTEP, input, events)
     }
     return events

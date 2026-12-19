@@ -96,6 +96,17 @@ export class AssemblyView {
     return this.tray?.buildBounds ?? { min: [0, 0, 0], max: [0, 0, 0] }
   }
 
+  /**
+   * A part of any type in the current colourway, outside the build: for games
+   * that bring in more parts (Balance Tower's falling blocks). The caller adds
+   * it to the scene, and removes and disposes it when done.
+   */
+  createPart(type: string): PartVisual {
+    const t = this.types[type]
+    if (!t) throw new Error(`Unknown part type ${type}`)
+    return this.factory.create(t)
+  }
+
   /** Build plus parts mat: what the camera frames while building. */
   get workBounds(): Box3 {
     if (!this.tray) return this.buildBounds

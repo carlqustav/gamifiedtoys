@@ -9,9 +9,7 @@ interface Props {
   count: number
   /** Current slide: 0 = finished build, 1 = parts, 2..N + 1 = steps 1..N. */
   slide: number
-  auto: boolean
   onGo: (slide: number) => void
-  onToggleAuto: () => void
 }
 
 export const Star = () => (
@@ -26,7 +24,7 @@ export const Star = () => (
   </svg>
 )
 
-export function StepBar({ lang, count, slide, auto, onGo, onToggleAuto }: Props) {
+export function StepBar({ lang, count, slide, onGo }: Props) {
   const listRef = useRef<HTMLOListElement>(null)
 
   useEffect(() => {
@@ -60,26 +58,38 @@ export function StepBar({ lang, count, slide, auto, onGo, onToggleAuto }: Props)
           )
         })}
       </ol>
-      <button
-        type="button"
-        className={`gt-round-btn gt-auto${auto ? ' is-on' : ''}`}
-        onClick={onToggleAuto}
-        aria-pressed={auto}
-        aria-label={auto ? tr(lang, 'pause') : tr(lang, 'autoplay')}
-        title={auto ? tr(lang, 'pause') : tr(lang, 'autoplay')}
-      >
-        {auto ? (
-          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
-            <rect x="6" y="5" width="4" height="14" rx="1.2" fill="currentColor" />
-            <rect x="14" y="5" width="4" height="14" rx="1.2" fill="currentColor" />
-          </svg>
-        ) : (
-          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
-            <path d="M8 5.5v13l10.5-6.5z" fill="currentColor" />
-          </svg>
-        )}
-      </button>
     </nav>
+  )
+}
+
+interface AutoProps {
+  lang: Lang
+  auto: boolean
+  onToggle: () => void
+}
+
+/** Play the build step by step (autoplay), or pause it: in the 3D view's corner opposite reset-view. */
+export function AutoButton({ lang, auto, onToggle }: AutoProps) {
+  return (
+    <button
+      type="button"
+      className={`gt-icon-btn gt-auto${auto ? ' is-on' : ''}`}
+      onClick={onToggle}
+      aria-pressed={auto}
+      aria-label={auto ? tr(lang, 'pause') : tr(lang, 'autoplay')}
+      title={auto ? tr(lang, 'pause') : tr(lang, 'autoplay')}
+    >
+      {auto ? (
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+          <rect x="6" y="5" width="4" height="14" rx="1.2" fill="currentColor" />
+          <rect x="14" y="5" width="4" height="14" rx="1.2" fill="currentColor" />
+        </svg>
+      ) : (
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+          <path d="M8 5.5v13l10.5-6.5z" fill="currentColor" />
+        </svg>
+      )}
+    </button>
   )
 }
 
@@ -90,7 +100,7 @@ interface SideProps {
   onGo: (slide: number) => void
 }
 
-/** Previous and next step, on the left and right edges of the 3D view. */
+/** Previous and next step, on the left and right of the build (see .gt-controls). */
 export function SideNav({ lang, count, slide, onGo }: SideProps) {
   const last = count + 1
   return (

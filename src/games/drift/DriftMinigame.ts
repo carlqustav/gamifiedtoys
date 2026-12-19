@@ -29,11 +29,20 @@ export function driftMinigame(build: string, opts: DriftOptions = {}): MinigameD
 const FOV = 40
 /** Camera tilt: angle of the view above the floor. */
 const PITCH = (62 * Math.PI) / 180
-/** The camera keeps at least this much of the room in view around the car (half-extents, cm). */
+/**
+ * The camera keeps at least this much of the room in view around the car
+ * (half-extents, cm). Phones in portrait see the car up close; wider screens
+ * (desktop) see more of the room round it.
+ */
 const VIEW_HALF_W = 180
 const VIEW_HALF_H = 165
+const VIEW_HALF_H_WIDE = 260
 const SUN_OFFSET = new Vector3(45, 110, 70)
 const UP = new Vector3(0, 1, 0)
+/** The sun's own axes: the shadow camera looks along LIGHT_DIR. */
+const LIGHT_DIR = SUN_OFFSET.clone().negate().normalize()
+const LIGHT_RIGHT = new Vector3().crossVectors(LIGHT_DIR, UP).normalize()
+const LIGHT_UP = new Vector3().crossVectors(LIGHT_RIGHT, LIGHT_DIR).normalize()
 const BEST_KEY = 'toyGuide.drift.best.'
 /** A skid mark runs from where the wheel was to where it is, once it has moved this far (cm). */
 const SKID_STEP = 4
@@ -379,7 +388,7 @@ class DriftMinigame implements Minigame {
   private placeCar(dt: number): void {
     const ctx = this.ctx!
     const g = this.game!
-    const car = g.car
+    const car = g.pose
     const root = ctx.assembly.root
     const turn = car.heading + (this.opts.forward === -1 ? Math.PI : 0)
     root.quaternion.setFromAxisAngle(UP, turn)
@@ -424,12 +433,13 @@ class DriftMinigame implements Minigame {
   private follow(dt: number, snap: boolean): boolean {
     const ctx = this.ctx!
     const { viewer } = ctx
-    const car = this.game!.car
+    const car = this.game!.pose
     const lead = 0.4
     const goal = new Vector3(car.x + car.vx * lead, 0, -(car.y + car.vy * lead))
     const half = (FOV * Math.PI) / 360
     const tanV = Math.tan(half)
-    const dist = Math.max(VIEW_HALF_H / tanV, VIEW_HALF_W / (tanV * viewer.aspect))
+    const halfH = viewer.aspect >= 1 ? VIEW_HALF_H_WIDE : VIEW_HALF_H
+    const dist = Math.max(halfH / tanV, VIEW_HALF_W / (tanV * viewer.aspect))
 
     // Keep the room filling the view: stop following before the far wall,
     // near wall or side walls would bring the studio floor into the picture.
@@ -450,11 +460,19 @@ class DriftMinigame implements Minigame {
     viewer.controls.target.copy(this.look)
     viewer.camera.lookAt(this.look)
 
-    // Keep the sun's shadow box on what the camera sees.
+    // Keep the sun's shadow box on what the camera sees, moved in whole
+    // shadow-map texels so the shadow edges don't shimmer as it follows.
     const sun = viewer.sun
-    sun.target.position.copy(this.look)
-    sun.position.copy(this.look).add(SUN_OFFSET)
-    const r = Math.min(460, Math.max(220, dist * 0.55))
+    const r = Math.min(520, Math.max(220, dist * 0.55))
+    const texel = (2 * r) / sun.shadow.mapSize.x
+    const right = LIGHT_RIGHT
+    const up = LIGHT_UP
+    const a = Math.round(this.look.dot(right) / texel) * texel
+    const b = Math.round(this.look.dot(up) / texel) * texel
+    const along = this.look.dot(LIGHT_DIR)
+    const anchor = right.clone().multiplyScalar(a).addScaledVector(up, b).addScaledVector(LIGHT_DIR, along)
+    sun.target.position.copy(anchor)
+    sun.position.copy(anchor).add(SUN_OFFSET)
     const sc = sun.shadow.camera
     if (sc.right !== r) {
       sc.left = -r

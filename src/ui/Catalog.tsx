@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { isAuthored, type Build, type BuildMeta, type Category, type Lang, type Product } from '../engine/kit'
 import { ageLabel, CATEGORY_NAMES, timeLabel, tr } from './i18n'
+import { Icon } from './Icon'
 
 interface Props {
   lang: Lang
@@ -14,6 +15,7 @@ const CATEGORIES: readonly Category[] = ['ride', 'balance', 'furniture', 'climb'
 export function Catalog({ lang, product, thumbs, onOpen }: Props) {
   const [filter, setFilter] = useState<Category | null>(null)
 
+  const games = useMemo(() => new Set((product.minigames ?? []).map((g) => g.build)), [product])
   const builds = useMemo(() => {
     const list = product.builds.filter((b) => !filter || b.categories.includes(filter))
     // Animated builds first, then the rest in booklet order.
@@ -45,7 +47,7 @@ export function Catalog({ lang, product, thumbs, onOpen }: Props) {
       <ul className="gt-grid">
         {builds.map((b) => (
           <li key={b.id}>
-            <BuildCard lang={lang} build={b} thumb={thumbs[b.id]} onOpen={onOpen} />
+            <BuildCard lang={lang} build={b} thumb={thumbs[b.id]} game={games.has(b.id)} onOpen={onOpen} />
           </li>
         ))}
       </ul>
@@ -53,7 +55,16 @@ export function Catalog({ lang, product, thumbs, onOpen }: Props) {
   )
 }
 
-function BuildCard({ lang, build, thumb, onOpen }: { lang: Lang; build: Build | BuildMeta; thumb?: string; onOpen: (id: string) => void }) {
+interface CardProps {
+  lang: Lang
+  build: Build | BuildMeta
+  thumb?: string
+  /** The build has a mini game: its badge shows a game controller. */
+  game: boolean
+  onOpen: (id: string) => void
+}
+
+function BuildCard({ lang, build, thumb, game, onOpen }: CardProps) {
   const ready = isAuthored(build)
   return (
     <button
@@ -66,6 +77,12 @@ function BuildCard({ lang, build, thumb, onOpen }: { lang: Lang; build: Build | 
       <span className="gt-thumb">
         {thumb ? <img src={thumb} alt="" /> : <span className="gt-thumb-empty" aria-hidden="true" />}
         <span className={`gt-badge${ready ? ' is-3d' : ''}`}>{ready ? tr(lang, 'in3d') : tr(lang, 'soon')}</span>
+        {ready && game && (
+          <span className="gt-badge gt-badge-game" title={tr(lang, 'minigame')}>
+            <Icon name="game" size={18} />
+            <span className="gt-sr">{tr(lang, 'minigame')}</span>
+          </span>
+        )}
       </span>
       <span className="gt-build-name">{build.name[lang]}</span>
       <span className="gt-build-meta">

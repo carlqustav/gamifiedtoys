@@ -36,6 +36,10 @@ export interface Connections {
 
 const SEAT_TOLERANCE = 0.6 // cm
 const AXIS_COS = Math.cos((5 * Math.PI) / 180)
+/** A peg's free end holds a block across at most this gap between the two openings… */
+const BRIDGE_GAP = 3 // cm
+/** …and with at least this much of it inside the hole. */
+const BRIDGE_GRIP = 3 // cm
 
 export const holeAxis = (h: HoleDef): Vec3 => h.axis ?? scale(h.normal, -1)
 
@@ -82,6 +86,28 @@ export function computeConnections(
       found = true
     }
     if (!found) loose.push(p.id)
+    // A peg also holds a block whose hole its free end goes into across a
+    // small gap: where two curved faces only touch in the middle, as in the
+    // Little Stairway's round block on the base's arc.
+    if (found && t.kind === 'peg') {
+      const [lo, hi] = t.span ?? [0, 0]
+      const own = new Set(seats.filter((s) => s.part === p.id).map((s) => s.block))
+      for (const h of holes) {
+        if (own.has(h.block)) continue
+        const rel = sub(h.pos, p.pose.pos)
+        const along = dot(rel, axis)
+        if (Math.abs(along) <= SEAT_TOLERANCE || Math.abs(along) > BRIDGE_GAP) continue
+        if (len(sub(rel, scale(axis, along))) > SEAT_TOLERANCE) continue
+        // The hole must be drilled the way the peg goes in, with enough peg left to hold.
+        const out = along > 0 ? 1 : -1
+        if (dot(h.axis, axis) * out < AXIS_COS) continue
+        const left = out > 0 ? hi - along : along - lo
+        if (left < BRIDGE_GRIP) continue
+        const block = byId.get(h.block)!
+        seats.push({ part: p.id, block: h.block, hole: h.hole, step: Math.max(p.step, block.step) })
+        own.add(h.block)
+      }
+    }
   }
 
   const pegs = parts.filter((p) => types[p.type].kind === 'peg')

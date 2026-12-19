@@ -274,6 +274,8 @@ const PILOT = `(() => {
 for (const [id, lang, viewport] of [
   ['scooter-board', 'en', { width: 1280, height: 800 }],
   ['long-ride', 'tr', { width: 390, height: 844 }],
+  ['wheely-cart', 'en', { width: 1280, height: 800 }],
+  ['swirly-ride', 'tr', { width: 390, height: 844 }],
 ] as const) {
   const phone = viewport.width < 600
   const ctx = await browser.newContext({ viewport, deviceScaleFactor: phone ? 2 : 1, isMobile: phone, hasTouch: phone })

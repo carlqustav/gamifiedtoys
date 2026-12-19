@@ -4,7 +4,7 @@ import type { MinigameDef } from '../../engine/minigame'
 import { driftMinigame } from '../../games/drift/DriftMinigame'
 
 /**
- * The two builds on swirly wheels drift round a living room, with the
+ * The builds on swirly wheels drift round a living room, with the
  * gingerbread toddler on board holding the handles (build-local cm; the
  * seat height is found on the build).
  */
@@ -30,6 +30,30 @@ export const DREAMER_GAMES: readonly MinigameDef[] = [
       hands: [
         [-25, 31, 5],
         [-25, 31, -5],
+      ],
+    },
+  }),
+  // Sitting in the cart, facing the round push handle at its -x end and
+  // holding its flat face.
+  driftMinigame('wheely-cart', {
+    casterTypes: ['swirlyWheel'],
+    forward: -1,
+    rider: {
+      seat: [6, 0],
+      hands: [
+        [-5, 35, 6],
+        [-5, 35, -6],
+      ],
+    },
+  }),
+  // On the round seat, close to the angle-block head, hands on its top.
+  driftMinigame('swirly-ride', {
+    casterTypes: ['swirlyWheel'],
+    rider: {
+      seat: [-6, 0],
+      hands: [
+        [3, 27, -6],
+        [3, 27, 6],
       ],
     },
   }),

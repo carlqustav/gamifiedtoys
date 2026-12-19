@@ -34,6 +34,18 @@ function samples(part: Placement, step = 2, inset = 0.5): Vec3[] {
   return out
 }
 
+/**
+ * Lowest world y of a part. A block tilted off the grid (the Slide's base) is
+ * sampled: the corners of its rotated bounding box sit below its real shape.
+ */
+function lowest(p: Placement): number {
+  const box = partWorldBounds(p, types[p.type]).min[1]
+  const up = rotate(quatConj(p.pose.quat), [0, 1, 0])
+  const onGrid = up.some((c) => Math.abs(Math.abs(c) - 1) < 1e-6)
+  if (onGrid || types[p.type].kind !== 'block') return box
+  return Math.min(...samples(p, 1, 0).map((w) => w[1]))
+}
+
 /** Peg (or caster stem) as a segment. */
 function segment(p: Placement): [Vec3, Vec3] {
   const t = types[p.type]
@@ -67,7 +79,7 @@ function segmentDistance([p1, q1]: [Vec3, Vec3], [p2, q2]: [Vec3, Vec3]): number
 }
 
 /** Builds that are more than one object (the chair and the table stand apart). */
-const SEPARATE_PIECES: Readonly<Record<string, number>> = { 'chair-table': 2 }
+const SEPARATE_PIECES: Readonly<Record<string, number>> = { 'chair-table': 2, 'table-stools': 3, 'obstacle-course-2': 4, catapult: 2 }
 
 /** Is world point w inside the cylinder of radius r around the segment (ends excluded)? */
 function inCylinder(w: Vec3, [s0, s1]: [Vec3, Vec3], r: number): boolean {
@@ -138,13 +150,13 @@ describe('catalog', () => {
     }
   })
 
-  it('has 3D steps for the 10 chosen builds', () => {
-    expect(Object.keys(AUTHORED)).toHaveLength(10)
+  it('has 3D steps for every build in the booklet', () => {
+    expect(Object.keys(AUTHORED).sort()).toEqual(DREAMER_BUILDS.map((b) => b.id).sort())
     for (const [id, make] of Object.entries(AUTHORED)) {
       expect(DREAMER_BUILDS.some((b) => b.id === id), id).toBe(true)
       expect(make().id).toBe(id)
     }
-    expect(builds).toHaveLength(10)
+    expect(builds).toHaveLength(27)
   })
 
   it('declares an inventory that matches the official set contents', () => {
@@ -200,7 +212,8 @@ describe.each(builds.map((b) => [b.id, b] as const))('build %s', (_id, build) =>
     }
   })
 
-  it('holds all blocks together with pegs', () => {
+  /** Each block's piece: blocks joined by pegs share one. */
+  const pieceOf = (() => {
     const blocks = build.parts.filter((p) => types[p.type].kind === 'block').map((p) => p.id)
     const parent = new Map(blocks.map((b) => [b, b]))
     const find = (x: string): string => (parent.get(x) === x ? x : find(parent.get(x)!))
@@ -208,15 +221,19 @@ describe.each(builds.map((b) => [b.id, b] as const))('build %s', (_id, build) =>
       const s = seatsOf(peg.id)
       if (s.length === 2) parent.set(find(s[0].block), find(s[1].block))
     }
-    expect(new Set(blocks.map(find)).size).toBe(SEPARATE_PIECES[build.id] ?? 1)
+    return new Map(blocks.map((b) => [b, find(b)]))
+  })()
+
+  it('holds all blocks together with pegs', () => {
+    expect(new Set(pieceOf.values()).size).toBe(SEPARATE_PIECES[build.id] ?? 1)
   })
 
   it('stands on the floor with nothing below it', () => {
     let min = Infinity
     for (const p of build.parts) {
-      const b = partWorldBounds(p, types[p.type])
-      expect(b.min[1], p.id).toBeGreaterThanOrEqual(-0.01)
-      min = Math.min(min, b.min[1])
+      const y = lowest(p)
+      expect(y, p.id).toBeGreaterThanOrEqual(-0.01)
+      min = Math.min(min, y)
     }
     expect(min).toBeLessThan(0.01)
   })
@@ -271,13 +288,21 @@ describe.each(builds.map((b) => [b.id, b] as const))('build %s', (_id, build) =>
 
   it('adds every part onto something already there (or the floor)', () => {
     const before = (a: Placement, b: Placement) => a.step < b.step || (a.step === b.step && a.order < b.order)
-    const onFloor = (p: Placement) => Math.abs(partWorldBounds(p, types[p.type]).min[1]) < 0.05
-    // The first block is where the build starts: it may wait in the air
-    // until its wheels or casters arrive (as in the booklet's drawings).
-    const first = build.parts.find((p) => types[p.type].kind === 'block')
+    const onFloor = (p: Placement) => Math.abs(lowest(p)) < 0.05
+    // The first block of each piece is where that piece starts: it may wait
+    // in the air until its wheels or casters arrive (as in the booklet's
+    // drawings), or until what it rests on is built (the Catapult's arm).
+    const first = new Set<Placement>()
+    const started = new Set<string>()
+    for (const p of build.parts) {
+      const piece = pieceOf.get(p.id)
+      if (piece === undefined || started.has(piece)) continue
+      started.add(piece)
+      first.add(p)
+    }
     for (const p of build.parts) {
       const kind = types[p.type].kind
-      let ok = onFloor(p) || p === first
+      let ok = onFloor(p) || first.has(p)
       if (kind === 'peg' || kind === 'caster')
         ok ||= seatsOf(p.id).some((s) => before(byId.get(s.block)!, p))
       if (kind === 'block')

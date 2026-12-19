@@ -13,12 +13,12 @@
   - Helpers live in `src/ui/slides.ts`.
   - URL `step`: absent means Result, `0` means Parts, `n` means step n.
 - **Minigames** run inside the same three.js world: the live `Viewer` plus the assembled build. The contract is `src/engine/minigame.ts`; a game must put back everything it changes when it stops.
-  - The only game is **Living Room Drift** (`src/games/drift`), on the two swirly-wheel builds: Scooter Board and Long Ride. It was specified by the owner: automatic speed, ◀ ▶ buttons or arrow keys, a randomised living-room track shaped as a figure 8 with kids' arrow drawings on the floor, a gingerbread-cookie toddler riding the build, a reset button for a stuck car, drift points with a time-based multiplier, a crash loses unsaved points without ending the round, laps save mid-drift and keep the multiplier, one-minute rounds, a "Bed time / Food time" end screen. Keep those rules when changing it.
+  - The only game is **Living Room Drift** (`src/games/drift`), on the four swirly-wheel builds: Scooter Board, Wheely Cart, Swirly Ride and Long Ride (the owner asked for it on the builds with swirly wheels; Walker and Racecar have foam wheels). It was specified by the owner: automatic speed, ◀ ▶ buttons or arrow keys, a randomised living-room track shaped as a figure 8 with kids' arrow drawings on the floor, a gingerbread-cookie toddler riding the build, a reset button for a stuck car, drift points with a time-based multiplier, a crash loses unsaved points without ending the round, laps save mid-drift and keep the multiplier, one-minute rounds, a "Bed time / Food time" end screen. Keep those rules when changing it.
   - Don't invent games for other builds unasked; they keep the "Soon" button.
   - Games are listed in `src/toys/modu/games.ts`, not `dreamer.ts`: scripts and tests load `dreamer.ts` in Node, and games import CSS.
   - The car tuning (`SWIRLY`, `HALF_WIDTH`, `CRASH_SPEED`) was chosen so a careful driver with on/off keys never crashes (`tests/drift.test.ts`). Re-run that test after changing any of them.
 - **Icons** are Material Symbols Rounded, weight 300, inlined in `src/icons.ts`, matching the store's inline Material Symbols. Add new ones from Google's repo, copying the path data exactly.
-- **The other 17 booklet builds** stay "3D soon" until the owner approves the look of the 10 authored ones.
+- **All 27 booklet builds** are authored (the owner asked for all of them). Where a booklet drawing could not be modelled as drawn (crossing pegs, a block that would have to slide onto pegs from two directions), the build file says what changed and why in its header comment.
 
 ## Commands
 
@@ -30,7 +30,7 @@
   - mid-animation frames;
   - a phone-sized pass;
   - the demo product page going to the guide and back, in the same tab and in a new one;
-  - the drift game on both swirly-wheel builds, desktop and phone, in a seeded room: steering, drifting, the end screen, Play again, and the guide restored after Esc.
+  - the drift game on the four swirly-wheel builds, desktop and phone, in a seeded room: steering, drifting, the end screen, Play again, and the guide restored after Esc.
 
   Console errors, broken navigation and failed game checks fail the run. Look at the images after any visual change.
 - In-page scripts passed to `page.evaluate` must not contain named inner functions: tsx adds `__name()` calls the page doesn't have. Pass a string instead (see `PILOT` in `scripts/snapshots.ts`).
@@ -41,7 +41,7 @@
 
 - **Units and axes:** units are cm and +y is up. The build stands around x = 0, and the parts mat lies in front of it, towards +z.
 - **Block positions** are bounding-box centres.
-- **Holes:** `HoleDef.axis` is the drilling direction into the part. Pegs are seated by their collar, within 0.6 cm of the opening and 5° of the axis (`assembly/connections.ts`).
+- **Holes:** `HoleDef.axis` is the drilling direction into the part. Pegs are seated by their collar, within 0.6 cm of the opening and 5° of the axis (`assembly/connections.ts`). A free end also counts as seated when it bridges a gap of at most 3 cm into an aligned hole with at least 3 cm inside (`BRIDGE_GAP`, `BRIDGE_GRIP`): a curved block resting on its apex (Little Stairway, Racecar seat).
 - **Pegs:** local +y, collar at the origin. `span: [inner, outer]` gives the end inside the hole (negative) and the free end.
   - MODU has long pegs [-7.5, 7.5], short pegs [-3.5, 3.5], and 4 connector pegs [-7.5, 3.5] used as wheel axles and in the Crawling Arch.
   - The set holds 8 long, 4 connector and 6 short pegs.
@@ -67,5 +67,6 @@
   - the blocks are connected;
   - the build stands on the floor;
   - every part arrives onto something already placed.
-- A build made of separate pieces (Chair + Table) is declared in `SEPARATE_PIECES`.
+- A build made of separate pieces (Chair + Table, Table + Stools, Obstacle Course 2, the Catapult's loose arm) is declared in `SEPARATE_PIECES`. The first block of each piece may start in the air.
+- A block tilted off the grid (the Slide's base, hinged on pegs in its long sides) is checked against the floor by sampling its shape, not its box.
 - Compare the snapshots with the booklet's exploded diagram, especially peg types: long and short pegs have a centred collar, connector pegs an off-centre one.

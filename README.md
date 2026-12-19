@@ -2,13 +2,13 @@
 
 Interactive 3D building guides for toys sold on [hupalupa.store](https://hupalupa.store), opened from a product page. Each product ships as **one self-contained HTML file**. It holds the building guide and the product's minigames, which run in the same 3D scene.
 
-The first product is the **MODU Dreamer set**: 7 foam blocks, 18 pegs, 4 swirly wheels and 4 foam wheels. Its booklet has 27 builds. 10 of them have animated 3D steps; the other 17 are listed with a "3D soon" badge.
+The first product is the **MODU Dreamer set**: 7 foam blocks, 18 pegs, 4 swirly wheels and 4 foam wheels. Its booklet has 27 builds, and all of them have animated 3D steps. (The catalog still knows a "3D soon" badge, for builds of future products that are not authored yet.)
 
 ## What the guide does
 
 - **Catalog**: all 27 builds with rendered thumbnails, filters, ages, build time and step count.
 - **Builder**, one build at a time, as slides: step pills along the bottom, and the previous and next step on the left and right edges of the screen:
-  1. **Result** (★): the finished build on a turntable, with a description, the booklet tip, a safety note for swirly-wheel builds, **Start building**, and the build's mini game: **Living Room Drift** on Scooter Board and Long Ride (see below). Other builds show the button marked "soon".
+  1. **Result** (★): the finished build on a turntable, with a description, the booklet tip, a safety note for swirly-wheel builds, **Start building**, and the build's mini game: **Living Room Drift** on the four builds that ride on swirly wheels: Scooter Board, Wheely Cart, Swirly Ride and Long Ride (see below). Other builds show the button marked "soon".
   2. **Parts**: everything the build needs, laid out on a mat in front of it.
   3. **Steps 1…N**: parts fly from the mat and slide into their holes. The target holes glow orange and dashed guides show the insertion path.
 
@@ -18,7 +18,7 @@ The first product is the **MODU Dreamer set**: 7 foam blocks, 18 pegs, 4 swirly 
 
 ## Living Room Drift
 
-The mini game of the two builds on swirly wheels, Scooter Board and Long Ride. The finished build drifts round a living room seen from above, in the guide's own 3D scene.
+The mini game of the four builds on swirly wheels: Scooter Board, Wheely Cart, Swirly Ride and Long Ride. The finished build drifts round a living room seen from above, in the guide's own 3D scene.
 
 - **The room** is new every round: a figure 8 of straights and rounded bends, crossing itself on a straight in the middle, lined with cushions, book stacks and toy blocks (none in the way at the crossing). Sheets of paper on the floor carry arrows drawn in crayon, as if by a child, pointing the way and into the bends ahead. The room is sized to the track, with a sofa, TV, shelf, armchairs, plants, a rug and a coffee table placed wherever they clear it. It is all drawn from boxes, cylinders and canvas textures, so it adds no download.
 - **The rider**: a gingerbread-cookie toddler sits on the build holding its handles (icing piped on, chocolate-chip eyes, gumdrop buttons). It leans into the turns, wobbles after a crash and cheers at each lap. Long Ride drives towards its handles' end, so the toddler faces the way it goes.
@@ -100,7 +100,7 @@ src/games/drift/   Living Room Drift: figure-8 track and room generator, gingerb
                    to the viewer
 src/icons.ts       UI icons: Material Symbols Rounded, like the store's own (see below)
 src/toys/modu/     MODU parts (dimensions, hole layouts, procedural meshes), colourways,
-                   the 27-build catalog, the 10 authored builds, and which builds have games
+                   the 27-build catalog, the 27 authored builds, and which builds have games
 src/ui/            React UI: catalog, builder, step bar, step card, i18n, styles,
                    navigation (the way back to the product page)
 src/products/      one entry per product → one HTML file each

@@ -388,7 +388,7 @@ describe('which builds get the drift game', () => {
       .filter((b) => b.parts.some((p) => product.partTypes[p.type].kind === 'caster'))
       .map((b) => b.id)
     expect(DREAMER_GAMES.map((g) => g.build).sort()).toEqual(swirly.sort())
-    expect(swirly.sort()).toEqual(['long-ride', 'scooter-board'])
+    expect(swirly.sort()).toEqual(['long-ride', 'scooter-board', 'swirly-ride', 'wheely-cart'])
     for (const g of DREAMER_GAMES) {
       expect(g.title.tr).toBeTruthy()
       expect(g.title.en).toBeTruthy()

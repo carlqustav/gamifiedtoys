@@ -30,7 +30,7 @@ import { BALANCE_TEXT } from './text'
 const GAME_ID = 'balance'
 
 export function balanceMinigame(build: string): MinigameDef {
-  return { id: GAME_ID, build, title: BALANCE_TEXT.title, create: () => new BalanceMinigame() }
+  return { id: GAME_ID, build, title: BALANCE_TEXT.title, blurb: BALANCE_TEXT.intro, create: () => new BalanceMinigame() }
 }
 
 const FOV = 38

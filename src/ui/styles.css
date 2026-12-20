@@ -1455,3 +1455,143 @@ a:focus-visible,
     grid-template-rows: minmax(0, 1fr);
   }
 }
+
+/* ── The catalog's tabs: Builds and Games ─────────────────────────────────
+   Right under the header, across the page, staying in view while the list
+   scrolls under them. Black uppercase labels like the store's buttons; the
+   open tab is underlined in its teal. */
+.gt-tabs {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  margin: -4px calc(-1 * max(16px, env(safe-area-inset-left))) 14px;
+  padding: 0 max(16px, env(safe-area-inset-left));
+  border-bottom: 1px solid var(--gt-line);
+  background: #fff;
+}
+
+.gt-tab {
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 50px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--gt-muted);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.gt-tab > span {
+  text-box: trim-both cap alphabetic;
+}
+
+.gt-tab svg {
+  flex: none;
+}
+
+.gt-tab:hover {
+  color: #000;
+}
+
+.gt-tab.is-on {
+  color: #000;
+  box-shadow: inset 0 -3px 0 var(--gt-store-teal);
+}
+
+.gt-tab:focus-visible {
+  outline: 2px solid #000;
+  outline-offset: -4px;
+}
+
+/* The Games tab: the store's stripe, then each game with its builds. */
+.gt-games-rule {
+  height: 4px;
+  margin: 4px -16px 20px;
+  background: var(--gt-store-stripe);
+}
+
+.gt-game-group + .gt-game-group {
+  margin-top: 34px;
+}
+
+.gt-game-head {
+  margin-bottom: 14px;
+}
+
+.gt-game-head h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 6px;
+  font-size: 21px;
+  font-weight: 700;
+}
+
+.gt-game-head h2 svg {
+  flex: none;
+}
+
+.gt-game-head p {
+  margin: 0 0 8px;
+  font-size: 14px;
+}
+
+.gt-game-facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  color: var(--gt-muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.gt-game-facts .gt-best {
+  position: static;
+}
+
+@media (min-width: 992px) {
+  .gt-tabs {
+    justify-content: center;
+    margin: 0 -15px;
+    padding: 0 max(15px, calc((100% + 30px - 1140px) / 2));
+  }
+
+  .gt-tab {
+    flex: none;
+    min-width: 200px;
+    height: 58px;
+    font-size: 14px;
+  }
+
+  .gt-games-rule {
+    margin: 22px -15px 30px;
+  }
+
+  .gt-game-group {
+    max-width: 1140px;
+    margin-inline: auto;
+  }
+
+  .gt-game-group + .gt-game-group {
+    margin-top: 48px;
+  }
+
+  .gt-game-head h2 {
+    font-size: 28px;
+  }
+
+  .gt-game-head p {
+    font-size: 15px;
+  }
+}

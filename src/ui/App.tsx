@@ -3,7 +3,7 @@ import { isAuthored, type Build, type Colorway, type Lang, type Product } from '
 import { renderLater, ThumbnailRenderer } from '../engine/thumbnails'
 import type { VisualFactory } from '../engine/visuals'
 import { BuilderView } from './BuilderView'
-import { Catalog } from './Catalog'
+import { Catalog, type CatalogTab } from './Catalog'
 import { tr } from './i18n'
 import { parseStep, type WayBack } from './navigation'
 
@@ -164,6 +164,8 @@ export function App({ product, init, makeFactory, wayBack }: Props) {
   }, [product, colorway, makeFactory])
 
   const [playOnOpen, setPlayOnOpen] = useState(false)
+  // Kept here, not in the catalog, so coming back from a build or a game returns to the same tab.
+  const [tab, setTab] = useState<CatalogTab>('builds')
   const open = useCallback((id: string, play = false) => {
     history.pushState(BUILD_ENTRY, '')
     // Every build opens on its finished build; the steps follow. From a
@@ -248,7 +250,7 @@ export function App({ product, init, makeFactory, wayBack }: Props) {
             startGame={playOnOpen}
           />
         ) : (
-          <Catalog lang={lang} product={product} thumbs={thumbs} onOpen={open} />
+          <Catalog lang={lang} product={product} thumbs={thumbs} tab={tab} onTab={setTab} onOpen={open} />
         )}
       </main>
     </div>

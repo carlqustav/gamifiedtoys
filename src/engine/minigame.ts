@@ -39,5 +39,7 @@ export interface MinigameDef {
   /** Build id the game belongs to. */
   readonly build: string
   readonly title: Text
+  /** One line about the game, for the catalog's Games tab. */
+  readonly blurb?: Text
   readonly create: () => Minigame
 }

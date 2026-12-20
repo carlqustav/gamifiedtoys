@@ -28,7 +28,7 @@ export interface DriftOptions {
 const GAME_ID = 'drift'
 
 export function driftMinigame(build: string, opts: DriftOptions = {}): MinigameDef {
-  return { id: GAME_ID, build, title: DRIFT_TEXT.title, create: () => new DriftMinigame(opts) }
+  return { id: GAME_ID, build, title: DRIFT_TEXT.title, blurb: DRIFT_TEXT.intro, create: () => new DriftMinigame(opts) }
 }
 
 const FOV = 40

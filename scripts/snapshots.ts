@@ -471,14 +471,16 @@ for (const [id, lang, viewport] of [
   await ctx.close()
 }
 // ── 6. Balance Tower on the Balance Board ───────────────────────────────────
-// The pilot drags the board under each falling block, aiming its middle.
+// The pilot drags the board under the lowest falling piece, aiming its middle.
 const CATCHER = `(() => {
   const w = window;
   function tick() {
     const mg = w.__toyGuide && w.__toyGuide.game;
     if (!mg) return;
-    const g = mg.game, f = g && g.falling;
-    g.dragTo = f ? f.x : null;
+    const g = mg.game;
+    let f = null;
+    for (const p of (g ? g.pieces : [])) if (p.state === 'falling' && (!f || p.pose.y < f.pose.y)) f = p;
+    if (g) g.dragTo = f ? f.pose.x : null;
     requestAnimationFrame(tick);
   }
   tick();
@@ -505,8 +507,9 @@ for (const [lang, viewport] of [
         boardX: g?.boardX as number,
         timeLeft: g?.timeLeft as number,
         score: g?.score as number,
-        caught: g?.caught as number,
-        falling: !!g?.falling,
+        caught: g?.fusedCount as number,
+        falling: !!g?.pieces.some((p: any) => p.state === 'falling'),
+        columns: t.viewer.scene.getObjectByName('balance-world')?.children.filter((o: any) => o.name === 'balance-column').length as number,
         fov: t.viewer.camera.fov as number,
         root: [...t.assembly.root.position.toArray(), ...t.assembly.root.quaternion.toArray()] as number[],
         world: !!t.viewer.scene.getObjectByName('balance-world'),
@@ -550,12 +553,14 @@ for (const [lang, viewport] of [
   })
   check(fits, 'the room or the falling blocks are out of view')
   await page.evaluate(CATCHER)
-  await page.waitForFunction(() => (window as any).__toyGuide.game.game.caught >= 3, null, { timeout: 30000 }).catch(() => check(false, 'fewer than 3 blocks caught in 30 s'))
-  await page.waitForFunction(() => !!(window as any).__toyGuide.game.game.falling, null, { timeout: 5000 }).catch(() => {})
-  await page.waitForTimeout(500)
+  await page.waitForFunction(() => (window as any).__toyGuide.game.game.fusedCount >= 3, null, { timeout: 30000 }).catch(() => check(false, 'fewer than 3 pieces joined the build in 30 s'))
+  await page
+    .waitForFunction(() => (window as any).__toyGuide.game.game.pieces.some((p: any) => p.state === 'falling' && p.pose.y < 120), null, { timeout: 8000 })
+    .catch(() => {})
   await shot(page, name('3-stack'))
   const mid = await state()
-  check(mid.score > 0, 'no points for the blocks caught')
+  check(mid.score > 0, 'no points for the pieces that joined the build')
+  check(!mid.falling || mid.columns > 0, 'a falling piece has no drop column')
   // The close button asks first, and the round waits while it asks.
   await page.click('.dg-exit')
   await page.waitForSelector('.dg-confirm')

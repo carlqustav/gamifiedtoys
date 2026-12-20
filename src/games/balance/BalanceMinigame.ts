@@ -1,19 +1,25 @@
-// "Balance Tower" for the Balance Board: blocks from the set fall, the player
-// grabs the board (mouse or finger, anywhere on the view) and drags it left
-// and right to catch them, and it rocks on its round block under the load.
-// The room is the same phone-sized one on every screen; the camera refits it
-// to the view whenever the view changes shape, so nothing spills off screen. Runs inside the guide's own viewer (see engine/minigame.ts): it takes
-// over the camera, moves and tilts the assembled build, adds the blocks and a
-// play mat, and puts all of that back when it stops.
+// "Balance Tower" for the Balance Board: the set's spare parts fall, the
+// player grabs the board (mouse or finger, anywhere on the view) and drags it
+// left and right to catch them, and it rocks on its round block under the
+// load. A falling piece drops straight down, with a faint column under it
+// showing where it will land. The room is the same phone-sized one on every
+// screen; the camera refits it to the view whenever the view changes shape,
+// so nothing spills off screen. Runs inside the guide's own viewer (see
+// engine/minigame.ts): it takes over the camera, moves and tilts the assembled
+// build, adds the pieces and a play mat, and puts all of that back when it
+// stops. The rules and the physics are in game.ts.
 import {
   BoxGeometry,
+  CanvasTexture,
   Group,
   Mesh,
   MeshBasicMaterial,
   MeshStandardMaterial,
   Plane,
+  PlaneGeometry,
   Quaternion,
   Raycaster,
+  SRGBColorSpace,
   Vector2,
   Vector3,
   type Object3D,
@@ -22,15 +28,20 @@ import type { Lang } from '../../engine/kit'
 import type { Minigame, MinigameContext, MinigameDef } from '../../engine/minigame'
 import { bestScore, saveScore } from '../../engine/scores'
 import type { PartVisual } from '../../engine/visuals'
-import { BalanceGame, BOARD_TOP, PIECE_H, PIVOT_Y, ROLL_RADIUS, SPAWN_Y, type BalanceEvent, type PieceKind } from './game'
+import { BALANCE_BOARD_BAG, BalanceGame, leftovers, MAT_TOP, PIVOT_Y, ROLL_RADIUS, SPAWN_Y, type BalanceEvent, type Piece } from './game'
 import { BalanceHud } from './hud'
+import { matToQuat, ORIENTATIONS } from './shapes'
 import { BALANCE_TEXT } from './text'
 
 /** Its best score is kept under this id, whichever build it was played on. */
 const GAME_ID = 'balance'
 
-export function balanceMinigame(build: string): MinigameDef {
-  return { id: GAME_ID, build, title: BALANCE_TEXT.title, blurb: BALANCE_TEXT.intro, create: () => new BalanceMinigame() }
+/**
+ * Balance Tower on a build. `inventory` is the set's parts: the game drops
+ * what the build leaves over.
+ */
+export function balanceMinigame(build: string, inventory?: Readonly<Record<string, number>>): MinigameDef {
+  return { id: GAME_ID, build, title: BALANCE_TEXT.title, blurb: BALANCE_TEXT.intro, create: () => new BalanceMinigame(inventory) }
 }
 
 const FOV = 38
@@ -39,14 +50,10 @@ const ARENA_HALF = 72
 /** Seen from the front, a little from above. */
 const PITCH = (8 * Math.PI) / 180
 const Z = new Vector3(0, 0, 1)
-const UP = new Vector3(0, 1, 0)
-const GRAVITY = 980
-/** The angle block turns its slope towards the camera, so all blocks show a 10 cm tall front. */
-const KIND_QUAT: Readonly<Record<PieceKind, Quaternion>> = {
-  square: new Quaternion(),
-  round: new Quaternion(),
-  angle: new Quaternion().setFromAxisAngle(UP, -Math.PI / 2),
-}
+/** How the parts are turned, as three.js quaternions. */
+const TURNS = ORIENTATIONS.map((m) => new Quaternion(...matToQuat(m)))
+/** A lost piece shrinks away over this long (s). */
+const SHRINK = 0.25
 
 type Stage = 'intro' | 'playing' | 'ending' | 'end'
 
@@ -59,18 +66,12 @@ interface Saved {
   root: { pos: Vector3; quat: Quaternion }
 }
 
-interface Piece {
-  visual: PartVisual
-  kind: PieceKind
-  /** Shown height in the board's frame, easing down when a row below clears. */
-  y: number
-}
-
-interface Loose {
-  piece: Piece
-  vel: Vector3
-  spin: number
-  rest: number
+interface View {
+  /** Placed where the physics says: in the room, or on the build once fused. */
+  readonly holder: Group
+  readonly visual: PartVisual
+  /** The faint column under it while it falls. */
+  column: Mesh | null
 }
 
 function castShadows(o: Object3D, on: boolean): void {
@@ -82,6 +83,26 @@ function castShadows(o: Object3D, on: boolean): void {
   })
 }
 
+/** The drop column's look: a soft teal band, its edges a little stronger. */
+function columnTexture(): CanvasTexture {
+  const c = document.createElement('canvas')
+  c.width = 64
+  c.height = 64
+  const g = c.getContext('2d')!
+  const fade = g.createLinearGradient(0, 0, 0, 64)
+  // Strongest at the floor end (the bottom of the texture), where it lands.
+  fade.addColorStop(0, 'rgba(81,161,161,0.04)')
+  fade.addColorStop(1, 'rgba(81,161,161,0.16)')
+  g.fillStyle = fade
+  g.fillRect(0, 0, 64, 64)
+  g.fillStyle = 'rgba(81,161,161,0.3)'
+  g.fillRect(0, 0, 2, 64)
+  g.fillRect(62, 0, 2, 64)
+  const t = new CanvasTexture(c)
+  t.colorSpace = SRGBColorSpace
+  return t
+}
+
 class BalanceMinigame implements Minigame {
   private ctx: MinigameContext | null = null
   private saved: Saved | null = null
@@ -90,16 +111,16 @@ class BalanceMinigame implements Minigame {
   private stage: Stage = 'intro'
   private unhook: (() => void) | null = null
   private readonly keys = { left: false, right: false }
-  /** World-space things: the play mat, the falling block, blocks tumbling to the floor. */
+  /** World-space things: the play mat, pieces in the air or on the floor, their drop columns. */
   private readonly world = new Group()
-  /** Blocks on the board, in the board's frame. */
+  /** Pieces that joined the build, in the build's frame. */
   private readonly stackGroup = new Group()
-  private readonly pieces = new Map<number, Piece>()
-  private loose: Loose[] = []
-  private popping: { piece: Piece; t: number }[] = []
-  private ghost: Object3D | null = null
-  private readonly ghostMat = new MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.35, depthWrite: false })
+  private readonly views = new Map<number, View>()
+  private shrinking: { view: View; t: number }[] = []
+  private readonly columnGeo = new PlaneGeometry(1, 1)
+  private columnMat: MeshBasicMaterial | null = null
   private mat: Mesh | null = null
+  private bag: Readonly<Record<string, number>> = BALANCE_BOARD_BAG
   private endTimer = 0
   private rounds = 0
   private readonly onKeyDown = (e: KeyboardEvent) => this.key(e, true)
@@ -123,9 +144,16 @@ class BalanceMinigame implements Minigame {
     if (this.drag?.id === e.pointerId) this.letGo()
   }
 
+  private readonly inventory: Readonly<Record<string, number>> | undefined
+
+  constructor(inventory?: Readonly<Record<string, number>>) {
+    this.inventory = inventory
+  }
+
   start(ctx: MinigameContext): void {
     this.ctx = ctx
     const { viewer, assembly } = ctx
+    if (this.inventory) this.bag = leftovers(this.inventory, ctx.build.parts.map((p) => p.type))
     const c = viewer.controls
     const sc = viewer.sun.shadow.camera
     this.saved = {
@@ -145,6 +173,7 @@ class BalanceMinigame implements Minigame {
     this.stackGroup.name = 'balance-stack'
     viewer.add(this.world)
     assembly.root.add(this.stackGroup)
+    this.columnMat = new MeshBasicMaterial({ map: columnTexture(), transparent: true, depthWrite: false, toneMapped: false })
 
     this.hud = new BalanceHud(ctx.hud, ctx.lang, () => ctx.exit())
     window.addEventListener('keydown', this.onKeyDown, true)
@@ -184,7 +213,10 @@ class BalanceMinigame implements Minigame {
     this.hud?.dispose()
     this.clearPieces()
     this.disposeMat()
-    this.ghostMat.dispose()
+    this.columnGeo.dispose()
+    this.columnMat?.map?.dispose()
+    this.columnMat?.dispose()
+    this.columnMat = null
     const { viewer, assembly } = ctx
     viewer.remove(this.world)
     this.stackGroup.removeFromParent()
@@ -219,7 +251,7 @@ class BalanceMinigame implements Minigame {
     const ctx = this.ctx!
     this.clearPieces()
     this.drag = null
-    this.game = new BalanceGame({ arenaHalf: ARENA_HALF })
+    this.game = new BalanceGame({ arenaHalf: ARENA_HALF, bag: this.bag })
     this.playMat(ARENA_HALF)
     this.frameCamera()
     this.place()
@@ -244,8 +276,9 @@ class BalanceMinigame implements Minigame {
   /** A long play mat on the floor: the room the board slides in. */
   private playMat(arenaHalf: number): void {
     this.disposeMat()
-    const m = new Mesh(new BoxGeometry(arenaHalf * 2 + 16, 0.6, 70), new MeshStandardMaterial({ color: '#e7d3b8', roughness: 0.9 }))
-    m.position.set(0, 0.3, 0)
+    const m = new Mesh(new BoxGeometry(arenaHalf * 2 + 16, MAT_TOP, 70), new MeshStandardMaterial({ color: '#e7d3b8', roughness: 0.9 }))
+    // Its top is the floor lost pieces land on.
+    m.position.set(0, MAT_TOP / 2, 0)
     m.receiveShadow = true
     m.name = 'balance-mat'
     this.world.add(m)
@@ -260,14 +293,14 @@ class BalanceMinigame implements Minigame {
     this.mat = null
   }
 
-  /** The whole room in view, from the floor to where the blocks appear, whatever the view's shape. */
+  /** The whole room in view, from the floor to where the pieces appear, whatever the view's shape. */
   private frameCamera(): void {
     const { viewer } = this.ctx!
     const arenaHalf = ARENA_HALF
     this.framedAspect = viewer.aspect
     const half = (FOV * Math.PI) / 360
     const tanV = Math.tan(half)
-    const top = SPAWN_Y + PIECE_H + 18
+    const top = SPAWN_Y + 28
     const cy = top / 2
     const dist = Math.max((top / 2 + 26) / tanV, (arenaHalf + 16) / (tanV * viewer.aspect))
     const look = new Vector3(0, cy, 0)
@@ -361,61 +394,37 @@ class BalanceMinigame implements Minigame {
       }
     }
     this.place()
-    const busy = this.animate(dt)
+    const busy = this.shrink(dt)
     this.hud.update(this.hudState())
     return this.stage === 'playing' || this.stage === 'ending' || busy
   }
 
   private hudState() {
     const g = this.game!
-    return { timeLeft: g.timeLeft, score: g.score, height: g.height }
+    return { timeLeft: g.timeLeft, score: g.score, height: g.height, multiplier: g.multiplier }
   }
 
-  private newPiece(kind: PieceKind): Piece {
-    const visual = this.ctx!.assembly.createPart(kind)
-    visual.object.quaternion.copy(KIND_QUAT[kind])
-    // No shadow while it falls: high up, it would land on the floor far
-    // behind the mat and look like a grey patch floating in the air.
-    castShadows(visual.object, false)
-    return { visual, kind, y: 0 }
-  }
-
-  private dropPiece(p: Piece): void {
-    p.visual.object.removeFromParent()
-    p.visual.dispose?.()
+  private dropView(v: View): void {
+    v.holder.removeFromParent()
+    v.visual.dispose?.()
+    v.column?.removeFromParent()
   }
 
   private clearPieces(): void {
-    for (const p of this.pieces.values()) this.dropPiece(p)
-    for (const l of this.loose) this.dropPiece(l.piece)
-    for (const p of this.popping) this.dropPiece(p.piece)
-    this.pieces.clear()
-    this.loose = []
-    this.popping = []
-    this.setGhost(null)
+    for (const v of this.views.values()) this.dropView(v)
+    for (const s of this.shrinking) this.dropView(s.view)
+    this.views.clear()
+    this.shrinking = []
   }
 
-  /** The see-through copy of the falling block where it would land. */
-  private setGhost(p: Piece | null): void {
-    this.ghost?.removeFromParent()
-    this.ghost = null
-    if (!p) return
-    const g = p.visual.object.clone(true)
-    g.traverse((o) => {
-      const m = o as Mesh
-      if (m.isMesh) {
-        m.material = this.ghostMat
-        m.castShadow = false
-        m.receiveShadow = false
-      }
-    })
-    g.visible = false
-    this.stackGroup.add(g)
-    this.ghost = g
+  private removeColumn(v: View): void {
+    v.column?.removeFromParent()
+    v.column = null
   }
 
   private onEvent(e: BalanceEvent): void {
     const hud = this.hud!
+    const game = this.game!
     switch (e.type) {
       case 'count':
         hud.showCount(e.n)
@@ -424,53 +433,56 @@ class BalanceMinigame implements Minigame {
         hud.showCount('go')
         break
       case 'spawn': {
-        const p = this.newPiece(e.kind)
-        this.pieces.set(e.id, p)
-        this.world.add(p.visual.object)
-        this.setGhost(p)
+        const p = game.pieces.find((q) => q.id === e.id)
+        if (!p) break
+        const visual = this.ctx!.assembly.createPart(p.type)
+        visual.object.quaternion.copy(TURNS[p.orient])
+        // No shadow while it falls: high up, it would land on the floor far
+        // behind the mat and look like a grey patch floating in the air.
+        castShadows(visual.object, false)
+        const holder = new Group()
+        holder.name = `balance-piece-${p.id}`
+        holder.add(visual.object)
+        this.world.add(holder)
+        const column = new Mesh(this.columnGeo, this.columnMat!)
+        column.name = 'balance-column'
+        column.renderOrder = 1
+        this.world.add(column)
+        this.views.set(p.id, { holder, visual, column })
         break
       }
-      case 'land': {
-        const p = this.pieces.get(e.id)
-        const s = this.game!.stack.find((q) => q.id === e.id)
-        if (p && s) {
-          this.stackGroup.add(p.visual.object)
-          p.visual.object.quaternion.copy(KIND_QUAT[p.kind])
-          castShadows(p.visual.object, true)
-          p.y = BOARD_TOP + s.level * PIECE_H + PIECE_H / 2
+      case 'touch': {
+        const v = this.views.get(e.id)
+        if (v) {
+          this.removeColumn(v)
+          castShadows(v.visual.object, true)
         }
-        this.setGhost(null)
-        hud.landed(e.points)
         break
       }
-      case 'row':
-        for (const id of e.ids) {
-          const p = this.pieces.get(id)
-          if (!p) continue
-          this.pieces.delete(id)
-          this.popping.push({ piece: p, t: 0 })
+      case 'fuse': {
+        const v = this.views.get(e.id)
+        const p = game.pieces.find((q) => q.id === e.id)
+        if (v && p) {
+          // Onto the build, where it lies.
+          this.stackGroup.add(v.holder)
+          v.holder.position.set(p.pose.x, p.pose.y, 0)
+          v.holder.quaternion.setFromAxisAngle(Z, p.pose.angle)
         }
-        hud.row(e.points)
-        break
-      case 'spill': {
-        const p = this.pieces.get(e.id)
-        if (p) {
-          this.pieces.delete(e.id)
-          // Off the board and into the room, sliding down the slope.
-          this.world.attach(p.visual.object)
-          this.loose.push({ piece: p, vel: new Vector3(e.dir * 110, 40, 0), spin: e.dir * -4, rest: 0 })
-        }
-        hud.spilled(e.lost)
+        hud.joined(e.points, e.multiplier)
         break
       }
-      case 'miss': {
-        const p = this.pieces.get(e.id)
-        if (p) {
-          this.pieces.delete(e.id)
-          this.loose.push({ piece: p, vel: new Vector3(0, -60, 0), spin: 0, rest: 0 })
+      case 'lost': {
+        const v = this.views.get(e.id)
+        if (v) this.removeColumn(v)
+        hud.dropped()
+        break
+      }
+      case 'gone': {
+        const v = this.views.get(e.id)
+        if (v) {
+          this.views.delete(e.id)
+          this.shrinking.push({ view: v, t: 0 })
         }
-        this.setGhost(null)
-        hud.missed()
         break
       }
       case 'over':
@@ -486,14 +498,14 @@ class BalanceMinigame implements Minigame {
     const { previous, best } = saveScore(GAME_ID, g.score)
     this.stage = 'end'
     this.hud!.end(
-      { score: g.score, best, previousBest: previous, caught: g.caught, rows: g.rows, spills: g.spills },
+      { score: g.score, best, previousBest: previous, joined: g.fusedCount, dropped: g.lostCount, height: g.height },
       Math.floor(Math.random() * 3) + this.rounds,
       () => this.again(),
       () => this.ctx?.exit(),
     )
   }
 
-  /** Board, stack, falling block and ghost where the game says (between physics steps). */
+  /** Board and pieces where the game says (between physics steps), and each falling piece's column. */
   private place(): void {
     const ctx = this.ctx!
     const g = this.game!
@@ -504,65 +516,40 @@ class BalanceMinigame implements Minigame {
     root.quaternion.setFromAxisAngle(Z, th)
     root.position.set(pose.boardX - ROLL_RADIUS * th + PIVOT_Y * Math.sin(th), PIVOT_Y * (1 - Math.cos(th)), 0)
 
-    const f = g.falling
-    const fp = f ? this.pieces.get(f.id) : undefined
-    if (f && fp) {
-      fp.visual.object.position.set(f.x, pose.fallY + PIECE_H / 2, 0)
-      if (this.ghost) {
-        const [lx] = BalanceGame.toBoard(g.boardX, g.tilt, f.x, f.y)
-        const top = g.restingTop(f.kind, lx)
-        this.ghost.visible = top !== null && f.y > top + 2
-        if (top !== null) this.ghost.position.set(lx, top + PIECE_H / 2, 0)
-      }
+    for (const p of g.pieces) {
+      if (p.state === 'fused') continue
+      const v = this.views.get(p.id)
+      if (!v) continue
+      this.placePiece(p, v)
     }
   }
 
-  /** Stacked blocks settle, cleared rows pop, loose blocks tumble to the floor. Returns true while anything moves. */
-  private animate(dt: number): boolean {
+  private placePiece(p: Piece, v: View): void {
     const g = this.game!
-    let busy = false
-    const k = 1 - Math.exp(-14 * dt)
-    for (const s of g.stack) {
-      const p = this.pieces.get(s.id)
-      if (!p) continue
-      const want = BOARD_TOP + s.level * PIECE_H + PIECE_H / 2
-      p.y += (want - p.y) * k
-      if (Math.abs(want - p.y) > 0.05) busy = true
-      else p.y = want
-      p.visual.object.position.set(s.x, p.y, 0)
+    const at = g.piecePose(p)
+    v.holder.position.set(at.x, at.y, 0)
+    v.holder.quaternion.setFromAxisAngle(Z, at.angle)
+    if (v.column && p.state === 'falling') {
+      // Straight down from the piece to the floor; it never moves sideways.
+      const c = g.column(p)
+      const h = Math.max(0.01, c.bottom)
+      v.column.scale.set(c.x1 - c.x0, h, 1)
+      v.column.position.set((c.x0 + c.x1) / 2, h / 2, 0)
     }
-    this.popping = this.popping.filter((pp) => {
-      pp.t += dt
-      const u = pp.t / 0.32
-      const s = u < 0.35 ? 1 + 0.5 * u : Math.max(0, 1.175 * (1 - (u - 0.35) / 0.65))
-      pp.piece.visual.object.scale.setScalar(Math.max(0.001, s))
+  }
+
+  /** Lost pieces shrink away. Returns true while any does. */
+  private shrink(dt: number): boolean {
+    this.shrinking = this.shrinking.filter((s) => {
+      s.t += dt
+      const u = s.t / SHRINK
+      s.view.holder.scale.setScalar(Math.max(0.001, 1 - u))
       if (u >= 1) {
-        this.dropPiece(pp.piece)
+        this.dropView(s.view)
         return false
       }
-      busy = true
       return true
     })
-    const q = new Quaternion()
-    this.loose = this.loose.filter((l) => {
-      const o = l.piece.visual.object
-      if (o.position.y > PIECE_H / 2 + 0.6 || l.vel.y > 0) {
-        l.vel.y -= GRAVITY * dt
-        o.position.addScaledVector(l.vel, dt)
-        o.quaternion.premultiply(q.setFromAxisAngle(Z, l.spin * dt))
-        if (o.position.y < PIECE_H / 2 + 0.6) {
-          o.position.y = PIECE_H / 2 + 0.6
-          l.vel.set(0, 0, 0)
-          l.spin = 0
-        }
-      } else l.rest += dt
-      if (l.rest > 0.7) {
-        this.dropPiece(l.piece)
-        return false
-      }
-      busy = true
-      return true
-    })
-    return busy
+    return this.shrinking.length > 0
   }
 }

@@ -28,16 +28,19 @@ function iconButton(cls: string, icon: IconName, label: string, parent: HTMLElem
 export interface BalanceHudState {
   timeLeft: number
   score: number
+  /** The build's height above the board (cm), and the multiplier it gives. */
   height: number
+  multiplier: number
 }
 
 export interface BalanceEndStats {
   score: number
   best: number
   previousBest: number
-  caught: number
-  rows: number
-  spills: number
+  joined: number
+  dropped: number
+  /** cm */
+  height: number
 }
 
 export class BalanceHud {
@@ -77,6 +80,7 @@ export class BalanceHud {
     this.relabel.push(() => (label.textContent = this.say('score')))
     this.score = el('b', 'dg-score-n', sc, '0')
     this.height = el('span', 'dg-lap', sc)
+    this.relabel.push(() => (this.height.title = this.say('heightLabel')))
 
     this.toasts = el('div', 'dg-toasts', root)
     this.toasts.setAttribute('aria-live', 'polite')
@@ -135,7 +139,7 @@ export class BalanceHud {
       this.score.textContent = score
       this.last.score = score
     }
-    const height = this.say('height', { n: s.height })
+    const height = this.say('height', { n: Math.round(s.height), m: this.multiplier(s.multiplier) })
     if (height !== this.last.height) {
       this.height.textContent = height
       this.last.height = height
@@ -151,20 +155,18 @@ export class BalanceHud {
     while (this.toasts.children.length > 3) this.toasts.firstElementChild!.remove()
   }
 
-  landed(points: number): void {
-    this.toast('bank', `+${this.points(points)}`)
+  private multiplier(m: number): string {
+    return this.lang === 'tr' ? String(m).replace('.', ',') : String(m)
   }
 
-  row(points: number): void {
-    this.toast('lap', this.say('row'), `+${this.points(points)}`)
+  /** A piece joined the build. */
+  joined(points: number, multiplier: number): void {
+    this.toast('bank', `+${this.points(points)}`, multiplier > 1 ? `×${this.multiplier(multiplier)}` : undefined)
   }
 
-  spilled(lost: number): void {
-    this.toast('crash', this.say('spill'), lost > 0 ? `−${this.points(lost)}` : undefined)
-  }
-
-  missed(): void {
-    this.toast('reset', this.say('miss'))
+  /** A piece reached the floor. */
+  dropped(): void {
+    this.toast('crash', this.say('lost'))
   }
 
   showCount(n: number | 'go'): void {
@@ -233,7 +235,7 @@ export class BalanceHud {
     card.setAttribute('aria-labelledby', h.id)
     el('p', 'dg-card-lead', card, this.say('intro'))
     const list = el('ul', 'dg-how', card)
-    for (const k of ['howMove', 'howBalance', 'howRow', 'howTime'] as const) el('li', '', list, this.say(k))
+    for (const k of ['howMove', 'howSettle', 'howBalance', 'howHeight'] as const) el('li', '', list, this.say(k))
     if (best > 0) el('p', 'dg-best', card, this.say('yourBest', { n: this.points(best) }))
     const go = el('button', 'dg-cta', card, this.say('start'))
     go.type = 'button'
@@ -259,9 +261,9 @@ export class BalanceHud {
     else if (stats.best > 0) el('p', 'dg-best', card, this.say('yourBest', { n: this.points(stats.best) }))
     const dl = el('dl', 'dg-stats', card)
     for (const [k, v] of [
-      ['caught', String(stats.caught)],
-      ['rows', String(stats.rows)],
-      ['spills', String(stats.spills)],
+      ['joined', String(stats.joined)],
+      ['dropped', String(stats.dropped)],
+      ['tallest', this.say('cm', { n: Math.round(stats.height) })],
     ] as const) {
       const row = el('div', '', dl)
       el('dt', '', row, this.say(k))

@@ -13,7 +13,7 @@ import {
   Shape,
   type Material,
 } from 'three'
-import type { Build, PartType } from '../kit'
+import type { Build, Colorway, PartType } from '../kit'
 import { add, scale, unionBox, type Box3 } from '../math'
 import { shadowCatcher } from '../Viewer'
 import type { PartVisual, VisualFactory } from '../visuals'
@@ -97,14 +97,15 @@ export class AssemblyView {
   }
 
   /**
-   * A part of any type in the current colourway, outside the build: for games
-   * that bring in more parts (Balance Tower's falling blocks). The caller adds
-   * it to the scene, and removes and disposes it when done.
+   * A part of any type, outside the build, in the current colourway or a
+   * block in `colorway`'s: for games that bring in more parts (Balance
+   * Tower's falling blocks). The caller adds it to the scene, and removes and
+   * disposes it when done.
    */
-  createPart(type: string): PartVisual {
+  createPart(type: string, colorway?: Colorway): PartVisual {
     const t = this.types[type]
     if (!t) throw new Error(`Unknown part type ${type}`)
-    return this.factory.create(t)
+    return this.factory.create(t, colorway)
   }
 
   /** Build plus parts mat: what the camera frames while building. */

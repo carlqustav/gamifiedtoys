@@ -371,6 +371,8 @@ class BlockVisual implements PartVisual {
 export class ModuMeshFactory implements VisualFactory {
   private readonly geometries = new Map<string, BufferGeometry>()
   private readonly blocks = new Map<string, BlockAssets>()
+  /** Blocks made in another colourway than the factory's (see create). */
+  private readonly tinted = new Map<string, { material: MeshStandardMaterial; lining: MeshStandardMaterial }>()
   private readonly mats: Materials
   private readonly disc: BufferGeometry
   private readonly markTex: CanvasTexture
@@ -428,10 +430,32 @@ export class ModuMeshFactory implements VisualFactory {
     return g
   }
 
-  create(type: PartType): PartVisual {
+  /**
+   * A block's materials in a foam colour of its own: kept apart from the
+   * factory's, so setColorway never recolours them.
+   */
+  private tint(type: PartType, color: string): { material: MeshStandardMaterial; lining: MeshStandardMaterial } {
+    const key = `${color}|${type.id}`
+    let t = this.tinted.get(key)
+    if (!t) {
+      const material = cutHoles(this.mats.foam, type.holes, HOLE_RADIUS, type.id)
+      material.color.set(color)
+      const lining = this.mats.lining.clone()
+      lining.color.set(color)
+      t = { material, lining }
+      this.tinted.set(key, t)
+    }
+    return t
+  }
+
+  create(type: PartType, colorway?: Colorway): PartVisual {
     switch (type.kind) {
-      case 'block':
-        return new BlockVisual(type, this.block(type), this.mats, this.disc)
+      case 'block': {
+        const assets = this.block(type)
+        if (!colorway) return new BlockVisual(type, assets, this.mats, this.disc)
+        const t = this.tint(type, colorway.block)
+        return new BlockVisual(type, { ...assets, material: t.material }, { ...this.mats, lining: t.lining }, this.disc)
+      }
       case 'peg': {
         const geo = this.geometry(type.id, () => new LatheGeometry(pegProfile(type.span ?? [-5, 5]), 28))
         const mesh = new Mesh(geo, this.mats.plastic)
@@ -531,6 +555,11 @@ export class ModuMeshFactory implements VisualFactory {
       b.lining?.dispose()
     }
     this.blocks.clear()
+    for (const t of this.tinted.values()) {
+      t.material.dispose()
+      t.lining.dispose()
+    }
+    this.tinted.clear()
     this.disc.dispose()
     this.markTex.dispose()
     for (const m of Object.values(this.mats) as Material[]) m.dispose()

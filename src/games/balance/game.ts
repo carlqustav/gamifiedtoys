@@ -1,4 +1,4 @@
-// One round of "Balance Tower", without any rendering. The set's spare parts
+// One round of "Balance Tower", without any rendering. The set's spare blocks
 // fall one after another, each straight down at a steady speed (it never
 // drifts sideways, so the faint column under it shows exactly where it will
 // land). The player slides the balance board left and right to catch them.
@@ -19,7 +19,7 @@
 // down, the base flipped on top). planck works in units of 10 cm.
 import { Edge, Polygon, Settings, Vec2, World, type Body } from 'planck'
 import { BASE, BASE_ARC_RADIUS } from '../../toys/modu/parts'
-import { area, basePoints, extent, MAX_VERTICES, ORIENTATIONS, outline, PIECE_MASS, type P2 } from './shapes'
+import { area, BLOCK_POINTS, extent, MAX_VERTICES, ORIENTATIONS, outline, PIECE_MASS, type P2 } from './shapes'
 
 Settings.maxPolygonVertices = MAX_VERTICES
 
@@ -85,7 +85,7 @@ export interface Pose {
 
 export interface Piece {
   readonly id: number
-  /** Part type id (square, pegLong, …). */
+  /** Part type id: square, round or angle. */
   readonly type: string
   /** Index into ORIENTATIONS: how the part is turned. */
   readonly orient: number
@@ -128,19 +128,14 @@ export interface BalanceOptions {
 
 export type Phase = 'countdown' | 'running' | 'over'
 
-/** The Dreamer set's parts that are not in the Balance Board (it takes the base, a round block and two short pegs). */
+/** The Dreamer set's blocks that are not in the Balance Board (it takes the base and a round block). */
 export const BALANCE_BOARD_BAG: Readonly<Record<string, number>> = {
   square: 2,
   round: 1,
   angle: 2,
-  pegLong: 8,
-  pegConnector: 4,
-  pegShort: 4,
-  foamWheel: 4,
-  swirlyWheel: 4,
 }
 
-/** What is left of a set once a build has taken its parts: the pieces Balance Tower drops. */
+/** The blocks left of a set once a build has taken its parts: the pieces Balance Tower drops (no pegs or wheels). */
 export function leftovers(inventory: Readonly<Record<string, number>>, used: readonly string[]): Record<string, number> {
   const left: Record<string, number> = {}
   for (const [type, n] of Object.entries(inventory)) {
@@ -526,7 +521,7 @@ export class BalanceGame {
     this.fused.push({ piece: p, polys, cx: centre.x / U })
     for (const poly of polys) for (const [, y] of poly) this.height = Math.max(this.height, y - BOARD_TOP)
     const multiplier = this.multiplier
-    p.points = Math.round(basePoints(p.type) * multiplier)
+    p.points = Math.round(BLOCK_POINTS * multiplier)
     this.score += p.points
     this.fusedCount++
     events.push({ type: 'fuse', id: p.id, points: p.points, multiplier })
@@ -568,7 +563,7 @@ export class BalanceGame {
       position: Vec2(x * U, y * U),
       fixedRotation: true,
       gravityScale: 0,
-      // Foam on foam: wheels and pegs lying end-on roll, but not far.
+      // Foam on foam: a round block on its curve rocks, but not for long.
       angularDamping: 3.5,
       linearDamping: 0.05,
     })

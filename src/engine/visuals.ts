@@ -11,7 +11,11 @@ export interface PartVisual {
 }
 
 export interface VisualFactory {
-  create(type: PartType): PartVisual
+  /**
+   * A part in the factory's colourway, or a block in `colorway`'s foam colour
+   * when one is given (Balance Tower's falling blocks).
+   */
+  create(type: PartType, colorway?: Colorway): PartVisual
   setColorway(c: Colorway): void
   /** Disposes shared geometries and materials. */
   dispose(): void

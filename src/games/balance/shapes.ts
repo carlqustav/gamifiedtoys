@@ -1,23 +1,11 @@
-// What each of the set's parts looks like from the front, in any of its 24
+// What each of the set's blocks looks like from the front, in any of its 24
 // quarter-turn orientations: the outline Balance Tower's physics uses.
 //
-// Every part is a few convex solids (a peg: its shaft and its collar; the
-// angle block is convex on its own). Turned, each solid's corners are
+// Every block is convex solids (one each: the angle block is convex on its
+// own). Turned, each solid's corners are
 // projected on the view (x right, y up) and wrapped in a convex hull, so a
 // piece is a list of convex polygons, in the part's own frame (cm), matching
 // what the three.js mesh (toys/modu/meshes.ts) shows. Pure: no three.js.
-import {
-  CASTER_HEIGHT,
-  CASTER_STEM,
-  PEG_COLLAR_RADIUS,
-  PEG_CONNECTOR,
-  PEG_LONG,
-  PEG_RADIUS,
-  PEG_SHORT,
-  WHEEL_RADIUS,
-  WHEEL_THICKNESS,
-} from '../../toys/modu/parts'
-
 type P3 = readonly [number, number, number]
 export type P2 = readonly [number, number]
 /** A rotation as a 3×3 matrix, rows first. */
@@ -25,24 +13,18 @@ export type Mat3 = readonly [number, number, number, number, number, number, num
 /** [x, y, z, w], as three.js's Quaternion takes it. */
 export type Quat = readonly [number, number, number, number]
 
-/** The parts Balance Tower can drop, with how heavy each is (a square block = 1, by volume). */
+/**
+ * The parts Balance Tower can drop: the blocks only, no pegs or wheels (the
+ * owner's choice). With how heavy each is (a square block = 1, by volume).
+ */
 export const PIECE_MASS: Readonly<Record<string, number>> = {
   square: 1,
   round: 1.18,
   angle: 0.75,
-  pegLong: 0.12,
-  pegConnector: 0.1,
-  pegShort: 0.07,
-  foamWheel: 0.35,
-  swirlyWheel: 0.2,
 }
 
-/** Points for a piece that becomes part of the build, before the height multiplier. */
-export function basePoints(type: string): number {
-  if (type === 'square' || type === 'round' || type === 'angle') return 20
-  if (type === 'foamWheel' || type === 'swirlyWheel') return 15
-  return 10
-}
+/** Points for a block that becomes part of the build, before the height multiplier. */
+export const BLOCK_POINTS = 20
 
 const box = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number): P3[] => {
   const pts: P3[] = []
@@ -50,20 +32,7 @@ const box = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: num
   return pts
 }
 
-/** A cylinder along y, its round edge sampled at n points. */
-const cylinder = (r: number, y0: number, y1: number, n = 16): P3[] => {
-  const pts: P3[] = []
-  for (let i = 0; i < n; i++) {
-    const a = (i / n) * Math.PI * 2
-    pts.push([r * Math.cos(a), y0, r * Math.sin(a)], [r * Math.cos(a), y1, r * Math.sin(a)])
-  }
-  return pts
-}
-
-/** A peg along y from a to b, with its collar at 0. */
-const peg = (a: number, b: number): P3[][] => [cylinder(PEG_RADIUS, a, b, 12), cylinder(PEG_COLLAR_RADIUS, -0.55, 0.55, 12)]
-
-/** Each part as convex solids, in its own frame (see toys/modu/parts.ts). */
+/** Each block as convex solids, in its own frame (see toys/modu/parts.ts). */
 export const SOLIDS: Readonly<Record<string, readonly (readonly P3[])[]>> = {
   square: [box(-10, 10, -5, 5, -10, 10)],
   // Length along x, the curve on top: a half-cylinder of radius 10 round x.
@@ -84,12 +53,6 @@ export const SOLIDS: Readonly<Record<string, readonly (readonly P3[])[]>> = {
       [-10, -5, 10], [10, -5, 10], [0, 5, 10], [-10, 5, 10],
     ],
   ],
-  pegLong: peg(-PEG_LONG / 2, PEG_LONG / 2),
-  pegShort: peg(-PEG_SHORT / 2, PEG_SHORT / 2),
-  pegConnector: peg(PEG_CONNECTOR[0], PEG_CONNECTOR[1]),
-  foamWheel: [cylinder(WHEEL_RADIUS, -WHEEL_THICKNESS / 2, WHEEL_THICKNESS / 2, 16)],
-  // Stem, top plate, and the fork with its twin wheels.
-  swirlyWheel: [cylinder(1.3, 0, CASTER_STEM, 10), cylinder(3.6, -1.25, 0, 14), box(-2.3, 2.3, -CASTER_HEIGHT, -1, -1.2, 3.2)],
 }
 
 /** The 24 quarter-turn rotations: signed permutation matrices with determinant 1. */

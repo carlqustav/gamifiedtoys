@@ -3,6 +3,7 @@
 import type { MinigameDef } from '../../engine/minigame'
 import { balanceMinigame } from '../../games/balance/BalanceMinigame'
 import { driftMinigame } from '../../games/drift/DriftMinigame'
+import { DREAMER_COLORWAYS } from './colorways'
 import { DREAMER_INVENTORY } from './parts'
 
 /**
@@ -11,8 +12,8 @@ import { DREAMER_INVENTORY } from './parts'
  * (build-local cm; the seat height is found on the build).
  */
 export const DREAMER_GAMES: readonly MinigameDef[] = [
-  // Balance Tower: catch the set's spare parts on the Balance Board and build high.
-  balanceMinigame('balance-board', DREAMER_INVENTORY),
+  // Balance Tower: catch the set's spare blocks, in all four colourways, on the Balance Board and build high.
+  balanceMinigame('balance-board', DREAMER_INVENTORY, DREAMER_COLORWAYS),
   // Handles: two short pegs at the +x end of the base.
   driftMinigame('scooter-board', {
     casterTypes: ['swirlyWheel'],

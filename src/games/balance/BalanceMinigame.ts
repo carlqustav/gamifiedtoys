@@ -1,4 +1,5 @@
-// "Balance Tower" for the Balance Board: the set's spare parts fall, the
+// "Balance Tower" for the Balance Board: the set's spare blocks fall, in all
+// of the set's colourways (the board keeps the guide's own), the
 // player grabs the board (mouse or finger, anywhere on the view) and drags it
 // left and right to catch them, and it rocks on its round block under the
 // load. A falling piece drops straight down, with a faint column under it
@@ -24,7 +25,7 @@ import {
   Vector3,
   type Object3D,
 } from 'three'
-import type { Lang } from '../../engine/kit'
+import type { Colorway, Lang } from '../../engine/kit'
 import type { Minigame, MinigameContext, MinigameDef } from '../../engine/minigame'
 import { bestScore, saveScore } from '../../engine/scores'
 import type { PartVisual } from '../../engine/visuals'
@@ -38,10 +39,15 @@ const GAME_ID = 'balance'
 
 /**
  * Balance Tower on a build. `inventory` is the set's parts: the game drops
- * what the build leaves over.
+ * the blocks the build leaves over. Each falls in one of `colorways`, picked
+ * at random; without them, in the guide's colourway.
  */
-export function balanceMinigame(build: string, inventory?: Readonly<Record<string, number>>): MinigameDef {
-  return { id: GAME_ID, build, title: BALANCE_TEXT.title, blurb: BALANCE_TEXT.intro, create: () => new BalanceMinigame(inventory) }
+export function balanceMinigame(
+  build: string,
+  inventory?: Readonly<Record<string, number>>,
+  colorways: readonly Colorway[] = [],
+): MinigameDef {
+  return { id: GAME_ID, build, title: BALANCE_TEXT.title, blurb: BALANCE_TEXT.intro, create: () => new BalanceMinigame(inventory, colorways) }
 }
 
 const FOV = 38
@@ -145,9 +151,23 @@ class BalanceMinigame implements Minigame {
   }
 
   private readonly inventory: Readonly<Record<string, number>> | undefined
+  private readonly colorways: readonly Colorway[]
+  /** The colourway the last block fell in: the next one takes another. */
+  private lastColor = -1
 
-  constructor(inventory?: Readonly<Record<string, number>>) {
+  constructor(inventory: Readonly<Record<string, number>> | undefined, colorways: readonly Colorway[]) {
     this.inventory = inventory
+    this.colorways = colorways
+  }
+
+  /** A colourway for the next block, never the same twice in a row. */
+  private nextColor(): Colorway | undefined {
+    const n = this.colorways.length
+    if (!n) return undefined
+    let i = Math.floor(Math.random() * n)
+    if (n > 1 && i === this.lastColor) i = (i + 1 + Math.floor(Math.random() * (n - 1))) % n
+    this.lastColor = i
+    return this.colorways[i]
   }
 
   start(ctx: MinigameContext): void {
@@ -435,7 +455,7 @@ class BalanceMinigame implements Minigame {
       case 'spawn': {
         const p = game.pieces.find((q) => q.id === e.id)
         if (!p) break
-        const visual = this.ctx!.assembly.createPart(p.type)
+        const visual = this.ctx!.assembly.createPart(p.type, this.nextColor())
         visual.object.quaternion.copy(TURNS[p.orient])
         // No shadow while it falls: high up, it would land on the floor far
         // behind the mat and look like a grey patch floating in the air.

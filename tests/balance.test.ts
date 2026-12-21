@@ -54,8 +54,9 @@ function turned(type: string, w: number, h: number): number {
 }
 
 describe('Balance Tower: the pieces', () => {
-  it('drops the set’s parts that the Balance Board leaves over', () => {
+  it('drops the set’s blocks that the Balance Board leaves over, and no pegs or wheels', () => {
     expect(leftovers(DREAMER_INVENTORY, balanceBoard().parts.map((p) => p.type))).toEqual(BALANCE_BOARD_BAG)
+    expect(BALANCE_BOARD_BAG).toEqual({ square: 2, round: 1, angle: 2 })
   })
 
   it('draws every piece in the bag once before the bag refills', () => {
@@ -238,10 +239,9 @@ describe('Balance Tower: the round', () => {
 
   it('never tips what is on the build through the floor', () => {
     const g = running()
-    // A long peg lying along the board's left end, sticking out past it.
-    const lying = turned('pegLong', 15, 4.7)
+    // A square block lying flat on the board's left end, sticking out past it.
     land(g, g.drop(-12, 'square'))
-    land(g, g.drop(-22, 'pegLong', lying))
+    land(g, g.drop(-22, 'square', turned('square', 20, 10)))
     land(g, g.drop(-18, 'square'))
     for (let t = 0; t < 4; t += STEP) {
       g.update(STEP, 0)
